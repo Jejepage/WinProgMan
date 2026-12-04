@@ -33,6 +33,28 @@ export function ownerNames(projects: Project[]): string[] {
   );
 }
 
+/**
+ * All person names in use: project owners, task owners and "decided by",
+ * alphabetically, each spelling once (case-insensitive). For autocomplete.
+ */
+export function personNames(
+  data: Pick<AppData, "projects" | "todos" | "eventItems">,
+): string[] {
+  const names = new Map<string, string>();
+  for (const name of [
+    ...data.projects.map((p) => p.owner),
+    ...data.todos.map((t) => t.owner),
+    ...data.eventItems.map((i) => i.decidedBy),
+  ]) {
+    const value = name?.trim();
+    if (value && !names.has(value.toLocaleLowerCase("de")))
+      names.set(value.toLocaleLowerCase("de"), value);
+  }
+  return [...names.values()].sort((a, b) =>
+    a.localeCompare(b, "de", { sensitivity: "base" }),
+  );
+}
+
 /** Owner filter: "" shows all, "none" unassigned projects, otherwise a name. */
 export const matchesOwner = (filter: string, project: Project) =>
   !filter ||

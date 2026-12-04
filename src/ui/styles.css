@@ -2759,3 +2759,110 @@ select.quick-owner:focus-visible {
   width: auto;
   min-width: 160px;
 }
+
+/* "Elements" area of the event editor: quick entry plus three groups. */
+.event-elements {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.event-elements h3,
+.event-elements h4 {
+  margin: 0;
+}
+.event-elements h4 {
+  margin-top: 6px;
+  font-size: 0.95em;
+}
+.element-entry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.element-entry .element-kinds .button {
+  padding-inline: 10px;
+}
+.element-input {
+  position: relative;
+  flex: 1 1 260px;
+}
+.element-input > input {
+  width: 100%;
+}
+.element-suggestions {
+  position: absolute;
+  z-index: 5;
+  top: 100%;
+  left: 0;
+  min-width: 180px;
+  margin: 2px 0 0;
+  padding: 4px;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface, #fff);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 12%);
+}
+.element-suggestions .text-button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 3px 6px;
+}
+.element-hint {
+  margin: 0;
+  font-size: 0.85em;
+}
+.element-group ul {
+  display: grid;
+  gap: 4px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.element-group .empty {
+  margin: 2px 0;
+  font-size: 0.9em;
+}
+.element-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.element-row .element-text {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+.element-row .element-person {
+  flex: 0 1 150px;
+  min-width: 90px;
+}
+.element-row .element-due {
+  flex: 0 0 auto;
+  width: auto;
+}
+.element-row .element-project {
+  flex: 0 1 170px;
+  width: auto;
+}
+.element-row.is-done .element-text {
+  text-decoration: line-through;
+  opacity: 0.7;
+}
+.element-decision .element-text {
+  font-weight: 600;
+}
+.element-move {
+  grid-column: 1 / -1;
+}
+.element-row > .icon-button {
+  margin-left: auto;
+}
+.element-row .element-text {
+  flex-basis: 200px;
+}

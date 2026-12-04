@@ -7,6 +7,7 @@ import {
   categories,
   metadata,
   type Category,
+  type AppData,
   type DomainChange,
   type EventSource,
   type Project,
@@ -24,7 +25,15 @@ import { MarkdownNote } from "./MarkdownNote";
 import { legacyNoteToMarkdown } from "./markdown";
 import { SearchField } from "../../ui/components";
 import { matchesSearch } from "../../domain/queries";
-import { eventProjects } from "../../domain/eventElements";
+import {
+  draftElements,
+  elementRecords,
+  elementsKey,
+  eventProjects,
+  type DraftElement,
+} from "../../domain/eventElements";
+import { personNames } from "../../domain/queries";
+import { EventElements, type EventElementsHandle } from "./EventElements";
 import { ProjectMultiSelect } from "../../ui/ProjectMultiSelect";
 
 import { eventCategoryLabels as categoryLabels } from "../../ui/labels";
@@ -79,6 +88,8 @@ interface Props {
   busy: boolean;
   onChange: (change: DomainChange) => Promise<boolean>;
   onProject: (id: string) => void;
+  /** Tasks and items of all events; enables the "Elements" area in the editor. */
+  elementData?: Pick<AppData, "projects" | "todos" | "eventItems">;
 }
 
 interface Draft {
@@ -113,8 +124,22 @@ export function EventsPanel({
   busy,
   onChange,
   onProject,
+  elementData,
 }: Props) {
   const prefix = useId();
+  const elementsArea = useRef<EventElementsHandle>(null);
+  const withElements = Boolean(elementData) && !notesOnly;
+  const [rows, setRows] = useState<DraftElement[]>(() =>
+    elementData && initialEvent && !notesOnly
+      ? draftElements(elementData, initialEvent.id)
+      : [],
+  );
+  const initialRows = useRef(elementsKey(rows));
+  const [removal, setRemoval] = useState<{
+    change: Pick<Draft, "projectId" | "extraProjectIds">;
+    removed: string[];
+    target: string;
+  } | null>(null);
   const noteEditor = useRef<MarkdownEditorHandle>(null);
   const [noteError, setNoteError] = useState("");
   const [category, setCategory] = useState<Category | "">("");
@@ -173,6 +198,8 @@ export function EventsPanel({
       }
       return (
         note !== start.note ||
+        elementsKey(rows) !== initialRows.current ||
+        Boolean(elementsArea.current?.hasPending()) ||
         editor.draft.extraProjectIds.join() !== start.extraProjectIds.join() ||
         (Object.keys(start) as (keyof Draft)[]).some(
           (key) =>
@@ -212,9 +239,25 @@ export function EventsPanel({
         : current,
     );
 
+  /**
+   * Changes the event's projects. Elements of a removed project need a new
+   * one first, so the editor asks which remaining project takes them.
+   */
+  function changeProjects(
+    change: Pick<Draft, "projectId" | "extraProjectIds">,
+  ) {
+    if (!editor) return;
+    const before = [editor.draft.projectId, ...editor.draft.extraProjectIds];
+    const after = [change.projectId, ...change.extraProjectIds];
+    const removed = before.filter((id) => !after.includes(id));
+    if (rows.some((row) => removed.includes(row.projectId)))
+      setRemoval({ change, removed, target: after[0] });
+    else patch(change);
+  }
+
   async function save(submit: FormEvent) {
     submit.preventDefault();
-    if (!editor || busy || !editor.draft.projectId) return;
+    if (!editor || busy || !editor.draft.projectId || removal) return;
     const { original } = editor;
     let note: string;
     try {
@@ -272,7 +315,20 @@ export function EventsPanel({
     } else {
       delete value.noteFormat;
     }
-    if (await onChange({ type: "event.save", value })) {
+    const elements = withElements
+      ? elementRecords(
+          elementsArea.current?.commitPending() ?? rows,
+          value.id,
+          value.updatedAt,
+        )
+      : null;
+    if (
+      await onChange(
+        elements
+          ? { type: "event.saveWithElements", value, ...elements }
+          : { type: "event.save", value },
+      )
+    ) {
       if (detailOnly) {
         onClose?.();
       } else setEditor(null);
@@ -522,7 +578,7 @@ export function EventsPanel({
                   value={editor.draft.projectId}
                   disabled={busy}
                   onChange={(event) =>
-                    patch({
+                    changeProjects({
                       projectId: event.target.value,
                       extraProjectIds: editor.draft.extraProjectIds.filter(
                         (id) => id !== event.target.value,
@@ -547,8 +603,77 @@ export function EventsPanel({
                   exclude={editor.draft.projectId}
                   projects={projects}
                   disabled={busy}
-                  onChange={(extraProjectIds) => patch({ extraProjectIds })}
+                  onChange={(extraProjectIds) =>
+                    changeProjects({
+                      projectId: editor.draft.projectId,
+                      extraProjectIds,
+                    })
+                  }
                 />
+              </div>
+            )}
+            {removal && (
+              <div
+                className="message element-move"
+                role="alertdialog"
+                aria-label="Move elements"
+              >
+                <p>
+                  {(() => {
+                    const count = rows.filter((row) =>
+                      removal.removed.includes(row.projectId),
+                    ).length;
+                    return count === 1
+                      ? "1 element belongs to "
+                      : `${count} elements belong to `;
+                  })()}
+                  {removal.removed
+                    .map((id) => projects.find((p) => p.id === id)?.name)
+                    .join(", ")}
+                  . Move them to:
+                </p>
+                <div className="actions">
+                  <select
+                    aria-label="Move elements to"
+                    value={removal.target}
+                    onChange={(event) =>
+                      setRemoval({ ...removal, target: event.target.value })
+                    }
+                  >
+                    {[
+                      removal.change.projectId,
+                      ...removal.change.extraProjectIds,
+                    ].map((id) => (
+                      <option key={id} value={id}>
+                        {projects.find((p) => p.id === id)?.name}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    className="button"
+                    onClick={() => {
+                      setRows(
+                        rows.map((row) =>
+                          removal.removed.includes(row.projectId)
+                            ? { ...row, projectId: removal.target }
+                            : row,
+                        ),
+                      );
+                      patch(removal.change);
+                      setRemoval(null);
+                    }}
+                  >
+                    Move and remove project
+                  </button>
+                  <button
+                    type="button"
+                    className="button secondary"
+                    onClick={() => setRemoval(null)}
+                  >
+                    Keep project
+                  </button>
+                </div>
               </div>
             )}
             {!notesOnly && (
@@ -609,6 +734,22 @@ export function EventsPanel({
               </label>
             )}
           </div>
+          {withElements && elementData && (
+            <EventElements
+              ref={elementsArea}
+              rows={rows}
+              projects={[
+                editor.draft.projectId,
+                ...editor.draft.extraProjectIds,
+              ]
+                .map((id) => projects.find((p) => p.id === id))
+                .filter((p): p is Project => Boolean(p))}
+              names={personNames(elementData)}
+              today={today}
+              busy={busy}
+              onChange={setRows}
+            />
+          )}
           <MarkdownEditor
             ref={noteEditor}
             key={editor.original?.id || "new"}
