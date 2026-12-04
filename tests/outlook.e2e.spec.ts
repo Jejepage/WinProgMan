@@ -114,9 +114,12 @@ test("Outlook-Mail auf Projekt ziehen, vorbelegt speichern und nach Reload behal
     .getByRole("button", { name: "Save" })
     .click();
   await expect(page.locator(".outlook-drop-zone")).toBeVisible();
-  const events = page.getByRole("region", { name: "Events" });
+  const events = page.getByRole("region", { name: "Timeline" });
   await expect(
-    events.getByRole("button", { name: "Angebot Druckerei", exact: true }),
+    events.getByRole("button", {
+      name: "Event: Angebot Druckerei",
+      exact: true,
+    }),
   ).toBeVisible();
 
   await page.reload();
@@ -128,8 +131,8 @@ test("Outlook-Mail auf Projekt ziehen, vorbelegt speichern und nach Reload behal
     .getByRole("button", { name: "Website überarbeiten", exact: true })
     .click();
   await expect(
-    page.getByRole("region", { name: "Events" }).getByRole("button", {
-      name: "Angebot Druckerei",
+    page.getByRole("region", { name: "Timeline" }).getByRole("button", {
+      name: "Event: Angebot Druckerei",
       exact: true,
     }),
   ).toBeVisible();

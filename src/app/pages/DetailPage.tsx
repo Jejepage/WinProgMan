@@ -120,7 +120,6 @@ export function DetailPage({
           initialEvent={detail.creating ? undefined : event}
           initialProjectId={initialProjectId}
           initialDraft={prefill}
-          elementData={data}
           notices={
             prefill
               ? prefill.notices

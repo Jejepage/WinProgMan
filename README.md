@@ -422,3 +422,17 @@ Nach Benutzerfreigabe von Schritt 1 auf Branch `claude/event-elements`:
 - Behoben während der Prüfung: neue Elemente erhielten einen Erstellzeitpunkt Millisekunden nach `updatedAt` und wurden dann von der Validierung abgelehnt.
 
 Prüfung: Typprüfung, 215 Unit-Tests (neu `src/domain/quickEntry.test.ts` mit Spec-Beispiel, Präfixen, Namen mit Leerzeichen, längstem Projektnamen, Datumsregeln inkl. 29.02. und Vorschlägen; `src/domain/eventElements.test.ts` für Entwurf ↔ Datensätze), Webbuild und vollständiger Edge-Lauf 55 Abläufe (neu `tests/event-elements.e2e.spec.ts`: Erfassen per Schnelleingabe mit Tab-Vorschlag, Übernahme beim Speichern, Reload, Abhaken, Umhängen beim Entfernen eines Projekts, Event löschen und mit 4 Elementen wiederherstellen). Editor im Browser-Pane gesichtet. Kein Installer, kein Push.
+
+## Events mit Elementen – Schritt 3: Ansichten – 4. Dezember 2026
+
+Nach Benutzerfreigabe von Schritt 2 auf Branch `claude/event-elements`. Abfragen zentral in `src/domain/projectView.ts`, keine Datenänderung (Format 7 unverändert):
+
+- **Projektseite neu** in der Reihenfolge **Open tasks → Decisions → Infos → Timeline**, danach Notes (`src/features/projects/ProjectElements.tsx`). Decisions/Infos neueste zuerst (Datum = Eventdatum), mit „decided by“ und kleinem Event-Verweis (Typ-Icon, Datum, Titel; Klick öffnet das Event mit allen Elementen). Ab acht Einträgen „Show all“.
+- **Timeline** ersetzt die bisherige Event-Liste der Projektseite: Entscheidungen als deutliche Raute, Events als kleine Punkte, Schalter „Show infos“ und „Show completed tasks“, Heute-Linie (Events von heute stehen darüber). Weitere Projekte eines Events als Badge. Klick öffnet das Herkunftsevent (bzw. die Aufgabe ohne Event). Erledigte Aufgaben stehen beim Eventdatum, sonst bei Fälligkeit, sonst beim letzten Änderungstag. Notes erscheinen nicht. Die globale Events-Ansicht mit Liste/Timeline und Kategorienfilter bleibt unverändert.
+- **Tasks-Filter Mine / Waiting for / All** (global und Projektseite, Standard Mine, nicht gespeichert). Mine = ohne Verantwortlichen, Waiting for = jemand anderes, gruppiert nach Person („Waiting for Thomas“). Badge „→ Name“, Event-Verweis in der Zeile, im Aufgabeneditor Feld „Responsible (optional)“ und „From event“; das Projekt einer Event-Aufgabe ist auf die Projekte ihres Events beschränkt. Hinweis, wenn der Filter alle Aufgaben ausblendet.
+- **Events-Liste** zeigt mehrere Projekt-Badges und kleine Zähler je Art (i, ✓, ◆; Tooltip mit Zahlen).
+- **Suche (Strg+K)** findet Infos und Entscheidungen (Art „Info“/„Decision“); ein Treffer öffnet das Event.
+- **Projects → „Copy project list“**: Namen aller nicht abgeschlossenen Projekte, sortiert, eine Zeile pro Projekt, in die Zwischenablage (Rückmeldung „Copied“/„Copy failed“).
+- Behoben während der Prüfung: Die Abschnittsüberschrift „Waiting for …“ war außerhalb von Split Compact unsichtbar.
+
+Prüfung: Typprüfung, 222 Unit-Tests (neu `src/domain/projectView.test.ts`: Reihenfolge Decisions/Infos, Timeline mit/ohne Infos und erledigte Aufgaben samt Datierung, Waiting-for-Gruppierung, Zähler, Projektliste; Suchtest für Entscheidungen), Webbuild und vollständiger Edge-Lauf 57 Abläufe (neu `tests/project-view.e2e.spec.ts`: Abschnittsreihenfolge, Mine/Waiting for, Decisions/Infos, Timeline-Schalter und Klick ins Event, Elementzähler, Suche nach Entscheidung, Kopieren der Projektliste; bestehende Abläufe von der alten Projekt-Event-Liste auf die Timeline umgestellt). Projektseite im Browser-Pane gesichtet. Kein Installer, kein Push.

@@ -65,3 +65,31 @@ describe("searchAll", () => {
     expect(searchAll(data, "e", 3).length).toBeLessThanOrEqual(3);
   });
 });
+
+describe("Suche in Infos und Entscheidungen", () => {
+  it("findet Elemente und nennt das Event, das sich öffnen soll", async () => {
+    const { demoData } = await import("./demo");
+    const data = demoData();
+    const event = data.events[0];
+    data.eventItems.push({
+      id: "item",
+      createdAt: event.createdAt,
+      updatedAt: event.updatedAt,
+      eventId: event.id,
+      projectId: event.projectIds[0],
+      kind: "decision",
+      text: "Pilot startet im Januar",
+      decidedBy: "COPIL",
+      order: 0,
+    });
+    const [hit] = searchAll(data, "pilot januar");
+    expect(hit).toMatchObject({
+      kind: "decision",
+      id: "item",
+      eventId: event.id,
+      date: event.date,
+    });
+    expect(hit.context).toContain(event.title);
+    expect(searchAll(data, "copil")[0]?.id).toBe("item");
+  });
+});

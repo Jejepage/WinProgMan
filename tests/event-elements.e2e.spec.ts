@@ -15,6 +15,13 @@ async function openEvent(page: Page, title: string) {
   await expect(page.locator(".event-editor")).toBeVisible();
 }
 
+async function waitingFor(page: Page) {
+  await page
+    .getByRole("group", { name: "Responsible" })
+    .getByRole("button", { name: "Waiting for", exact: true })
+    .click();
+}
+
 test("Elemente per Schnelleingabe erfassen, abhaken und beim Entfernen eines Projekts umhängen", async ({
   page,
 }) => {
@@ -87,10 +94,15 @@ test("Elemente per Schnelleingabe erfassen, abhaken und beim Entfernen eines Pro
   await editor.getByRole("button", { name: "Save", exact: true }).click();
   await expect(editor).toHaveCount(0);
 
-  // The task appears in Tasks with its project.
+  // The task belongs to Thomas: hidden under Mine, listed under
+  // Waiting for with its project and its origin event.
   await navigate(page, "Tasks");
   const taskRow = page.locator(".todo-item", { hasText: "Angebot anfordern" });
+  await expect(taskRow).toHaveCount(0);
+  await waitingFor(page);
+  await expect(page.getByText("Waiting for Thomas")).toBeVisible();
   await expect(taskRow).toContainText("Arbeitsplatz erneuern");
+  await expect(taskRow.locator(".event-ref")).toContainText("Steuerungsrunde");
 
   // Reload, reopen, tick the task and move the elements of a removed project.
   await page.reload();
@@ -121,6 +133,7 @@ test("Elemente per Schnelleingabe erfassen, abhaken und beim Entfernen eines Pro
   await expect(editor).toHaveCount(0);
 
   await navigate(page, "Tasks");
+  await waitingFor(page);
   await page.getByRole("switch", { name: "Show completed" }).check();
   await expect(taskRow).toContainText("Website überarbeiten");
   await expect(taskRow.getByRole("checkbox").first()).toBeChecked();
@@ -134,12 +147,14 @@ test("Elemente per Schnelleingabe erfassen, abhaken und beim Entfernen eines Pro
     .getByRole("button", { name: "Move to trash", exact: true })
     .click();
   await navigate(page, "Tasks");
+  await page.getByRole("button", { name: "All", exact: true }).click();
   await expect(taskRow).toHaveCount(0);
   await navigate(page, "Settings");
   const trash = page.getByRole("region", { name: "Trash" });
   await expect(trash).toContainText("with 4 related items");
   await trash.getByRole("button", { name: "Restore", exact: true }).click();
   await navigate(page, "Tasks");
+  await waitingFor(page);
   await page.getByRole("switch", { name: "Show completed" }).check();
   await expect(taskRow).toHaveCount(1);
   await expect(taskRow).toContainText("Website überarbeiten");

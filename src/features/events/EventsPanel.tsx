@@ -33,6 +33,7 @@ import {
   type DraftElement,
 } from "../../domain/eventElements";
 import { personNames } from "../../domain/queries";
+import { elementCounts } from "../../domain/projectView";
 import { EventElements, type EventElementsHandle } from "./EventElements";
 import { ProjectMultiSelect } from "../../ui/ProjectMultiSelect";
 
@@ -225,6 +226,8 @@ export function EventsPanel({
     ),
   );
   const preview = compactPreview && !showAll && !timeline;
+  const counts =
+    elementData && !notesOnly ? elementCounts(elementData) : undefined;
   const ordered = orderEventsForList(filtered, today);
   const visible = preview
     ? notesOnly
@@ -403,6 +406,31 @@ export function EventsPanel({
               {categoryLabels[event.category]}
             </span>
           )}
+          {(() => {
+            const count = counts?.get(event.id);
+            if (!count) return null;
+            const parts = (
+              [
+                ["info", count.info, "i", "infos"],
+                ["task", count.task, "✓", "tasks"],
+                ["decision", count.decision, "◆", "decisions"],
+              ] as const
+            ).filter(([, n]) => n > 0);
+            return (
+              <span
+                className="element-counts"
+                title={parts
+                  .map(([, n, , label]) => `${n} ${label}`)
+                  .join(", ")}
+              >
+                {parts.map(([kind, n, mark]) => (
+                  <span key={kind} className={`element-count is-${kind}`}>
+                    <span aria-hidden="true">{mark}</span> {n}
+                  </span>
+                ))}
+              </span>
+            );
+          })()}
           {shown.length > 0 && (
             <span className="event-projects">
               {shown.map((project) => (

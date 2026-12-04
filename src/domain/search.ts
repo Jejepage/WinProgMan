@@ -1,6 +1,7 @@
 import type { AppData } from "./types";
 
-export type SearchKind = "project" | "task" | "event" | "note" | "brainstorm";
+export type SearchKind =
+  "project" | "task" | "event" | "note" | "brainstorm" | "info" | "decision";
 export interface SearchResult {
   kind: SearchKind;
   id: string;
@@ -10,6 +11,8 @@ export interface SearchResult {
   snippet: string;
   /** Event date or task due date (YYYY-MM-DD), shown next to the result. */
   date?: string;
+  /** For infos and decisions: the event that opens when chosen. */
+  eventId?: string;
   score: number;
 }
 
@@ -107,6 +110,22 @@ export function searchAll(
       "",
       event.date,
     );
+  const events = new Map(data.events.map((event) => [event.id, event]));
+  for (const item of data.eventItems) {
+    const event = events.get(item.eventId);
+    if (!event) continue;
+    const before = results.length;
+    consider(
+      item.kind,
+      item.id,
+      item.text,
+      `${names.get(item.projectId) ?? ""} · ${event.title}`,
+      "",
+      item.decidedBy ?? "",
+      event.date,
+    );
+    if (results.length > before) results[results.length - 1].eventId = event.id;
+  }
   if (data.brainstorm.text.trim())
     consider(
       "brainstorm",

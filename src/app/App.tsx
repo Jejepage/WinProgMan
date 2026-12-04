@@ -312,6 +312,11 @@ export function App() {
       return;
     }
     if (
+      (result.kind === "info" || result.kind === "decision") &&
+      result.eventId
+    ) {
+      openItem("event", result.eventId);
+    } else if (
       result.kind === "task" ||
       result.kind === "event" ||
       result.kind === "note"
@@ -534,6 +539,7 @@ export function App() {
     busy,
     onChange: change,
     onProject: goProject,
+    elementData: data,
   };
   const open = data.todos.filter((t) => !t.completed);
   const effectiveCategoryFilter =

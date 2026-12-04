@@ -51,16 +51,16 @@ test("ein Event betrifft zwei Projekte und erscheint auf beiden Projektseiten", 
   await expect(
     page.getByRole("heading", { name: "Arbeitsplatz erneuern", exact: true }),
   ).toBeVisible();
-  const onProject = page.locator(".event-item", {
-    hasText: "Gemeinsame Runde",
-  });
-  await expect(onProject.locator(".project-link")).toHaveText([
+  const onProject = page
+    .getByRole("region", { name: "Timeline" })
+    .locator(".timeline-entry", { hasText: "Gemeinsame Runde" });
+  await expect(onProject.locator(".timeline-project")).toHaveText([
     "Website überarbeiten",
   ]);
 
   // Removing the second project takes the event off that project's page.
   await onProject
-    .getByRole("button", { name: "Gemeinsame Runde", exact: true })
+    .getByRole("button", { name: "Event: Gemeinsame Runde", exact: true })
     .click();
   await expect(page.locator(".detail-context")).toHaveText(
     "Website überarbeiten · Arbeitsplatz erneuern",
@@ -73,7 +73,7 @@ test("ein Event betrifft zwei Projekte und erscheint auf beiden Projektseiten", 
     page.getByRole("heading", { name: "Arbeitsplatz erneuern", exact: true }),
   ).toBeVisible();
   await expect(
-    page.locator(".event-item", { hasText: "Gemeinsame Runde" }),
+    page.locator(".timeline-entry", { hasText: "Gemeinsame Runde" }),
   ).toHaveCount(0);
   await navigate(page, "Events");
   await expect(

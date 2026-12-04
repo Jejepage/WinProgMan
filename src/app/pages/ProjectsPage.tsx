@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { FileText, Star } from "lucide-react";
+import { Check, Copy, FileText, Star } from "lucide-react";
+import { projectListText } from "../../domain/projectView";
 import { TodosPanel } from "../../features/todos/TodosPanel";
 import type { PanelShared } from "../types";
 import { Card, SearchField, Table } from "../../ui/components";
@@ -84,6 +85,16 @@ export function ProjectsPage({
   panel: PanelShared;
 }) {
   const groups = groupProjects(projects, data.projectCategories);
+  const [copied, setCopied] = useState<"" | "done" | "failed">("");
+  async function copyProjectList() {
+    try {
+      await navigator.clipboard.writeText(projectListText(data.projects));
+      setCopied("done");
+    } catch {
+      setCopied("failed");
+    }
+    window.setTimeout(() => setCopied(""), 2500);
+  }
   const owners = ownerNames(data.projects);
   const [showDates, setShowDates] = useState(readShowDates);
   useEffect(() => {
@@ -190,6 +201,26 @@ export function ProjectsPage({
           title="Save a Markdown report of the projects shown below"
         >
           <FileText size={16} aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          className="button secondary copy-list-button"
+          disabled={!data.projects.length}
+          onClick={() => void copyProjectList()}
+          title="Copy the names of all projects that are not completed, one per line, for the Copilot agent"
+        >
+          {copied === "done" ? (
+            <Check size={16} aria-hidden="true" />
+          ) : (
+            <Copy size={16} aria-hidden="true" />
+          )}
+          <span className="button-label">
+            {copied === "done"
+              ? "Copied"
+              : copied === "failed"
+                ? "Copy failed"
+                : "Copy project list"}
+          </span>
         </button>
       </div>
       {!projects.length && !!data.projects.length && (

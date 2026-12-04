@@ -592,8 +592,12 @@ test("Linktypen und Projektentwürfe mit Save/Cancel; getrennte Projektbereiche 
   await loadSample(page);
   await navigate(page, "Projects");
   await page.getByRole("button", { name: "Zulu project", exact: true }).click();
-  await expect(page.getByRole("heading", { name: /^Tasks/ })).toBeVisible();
-  await expect(page.getByRole("heading", { name: /^Events/ })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: /^Open tasks/ }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Timeline", exact: true }),
+  ).toBeVisible();
   await expect(page.getByRole("heading", { name: /^Notes/ })).toBeVisible();
   const header = page.locator(".project-header");
   await expect(
