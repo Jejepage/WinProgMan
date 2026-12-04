@@ -45,14 +45,14 @@ describe("searchAll", () => {
         events: [
           {
             ...data.events[0],
-            projectId: project.id,
+            projectIds: [project.id],
             id: "a",
             title: "Nebensache",
             note: "enthält Wort Budget im Text",
           },
           {
             ...data.events[0],
-            projectId: project.id,
+            projectIds: [project.id],
             id: "b",
             title: "Budget planen",
             note: "",
@@ -63,5 +63,33 @@ describe("searchAll", () => {
     );
     expect(results.map((r) => r.id)).toEqual(["b", "a"]);
     expect(searchAll(data, "e", 3).length).toBeLessThanOrEqual(3);
+  });
+});
+
+describe("Suche in Infos und Entscheidungen", () => {
+  it("findet Elemente und nennt das Event, das sich öffnen soll", async () => {
+    const { demoData } = await import("./demo");
+    const data = demoData();
+    const event = data.events[0];
+    data.eventItems.push({
+      id: "item",
+      createdAt: event.createdAt,
+      updatedAt: event.updatedAt,
+      eventId: event.id,
+      projectId: event.projectIds[0],
+      kind: "decision",
+      text: "Pilot startet im Januar",
+      decidedBy: "COPIL",
+      order: 0,
+    });
+    const [hit] = searchAll(data, "pilot januar");
+    expect(hit).toMatchObject({
+      kind: "decision",
+      id: "item",
+      eventId: event.id,
+      date: event.date,
+    });
+    expect(hit.context).toContain(event.title);
+    expect(searchAll(data, "copil")[0]?.id).toBe("item");
   });
 });

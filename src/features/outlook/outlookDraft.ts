@@ -4,12 +4,14 @@ import {
   type OutlookPerson,
 } from "../../domain/outlookImport";
 import { formatDate } from "../../domain/queries";
-import type { Category } from "../../domain/types";
+import type { DraftElement } from "../../domain/eventElements";
+import type { Category, EventSource, Project } from "../../domain/types";
 import { legacyNoteToMarkdown } from "../events/markdown";
 
-/** Prefilled values for the new-event editor, created from a dropped item. */
+/** Prefilled values for the new-event editor (Outlook drop, event JSON). */
 export interface EventPrefill {
-  projectId: string;
+  projectIds: string[];
+  source: EventSource;
   category: Category;
   title: string;
   date: string;
@@ -17,6 +19,10 @@ export interface EventPrefill {
   note: string;
   /** Hints shown above the editor; not saved. */
   notices: string[];
+  /** Imported infos, tasks and decisions (event JSON). */
+  elements?: DraftElement[];
+  /** Projects saved together with the event (event JSON). */
+  newProjects?: Project[];
 }
 
 /** Longer bodies are cut so the editor stays responsive. */
@@ -81,7 +87,8 @@ export function outlookEventPrefill(
       "Recurring appointment: no upcoming occurrence was found. The date is the start of the series – please check it.",
     );
   return {
-    projectId,
+    projectIds: [projectId],
+    source: "outlook",
     category: item.kind === "mail" ? "Mail" : "Meeting",
     title: item.subject,
     date: schedule.date,

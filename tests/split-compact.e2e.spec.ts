@@ -89,7 +89,8 @@ test("backup actions appear exclusively in Settings in every design and export c
 
 async function load(page: Page, appearanceFixture = false) {
   const backup: ExportEnvelope = {
-    schemaVersion: 6,
+    schemaVersion: 7,
+    eventItems: [],
     quickLinks: [],
     tombstones: [],
     exportedAt: timestamp,
@@ -137,7 +138,7 @@ async function load(page: Page, appearanceFixture = false) {
       {
         ...base,
         id: "past-event",
-        projectId: "p1",
+        projectIds: ["p1"],
         title: "Past review meeting",
         category: "Meeting",
         date: "2000-01-01",
@@ -145,7 +146,7 @@ async function load(page: Page, appearanceFixture = false) {
       {
         ...base,
         id: "event",
-        projectId: "p1",
+        projectIds: ["p1"],
         title: "Upcoming planning meeting",
         category: "Meeting",
         date: "2099-10-17",
@@ -153,7 +154,7 @@ async function load(page: Page, appearanceFixture = false) {
       {
         ...base,
         id: "note",
-        projectId: "p1",
+        projectIds: ["p1"],
         title: "Design notes",
         category: "Notiz",
         date: "2026-10-17",
@@ -163,7 +164,7 @@ async function load(page: Page, appearanceFixture = false) {
       ...[1, 2, 3].map((index) => ({
         ...base,
         id: `future-${index}`,
-        projectId: "p1",
+        projectIds: ["p1"],
         title: `Further upcoming meeting ${index}`,
         category: "Meeting" as const,
         date: `2099-11-0${index}`,
@@ -171,7 +172,7 @@ async function load(page: Page, appearanceFixture = false) {
       ...[1, 2, 3].map((index) => ({
         ...base,
         id: `old-note-${index}`,
-        projectId: "p1",
+        projectIds: ["p1"],
         title: `Historical note ${index}`,
         category: "Notiz" as const,
         date: `2000-01-0${index}`,
@@ -207,7 +208,7 @@ async function load(page: Page, appearanceFixture = false) {
       backup.events.push({
         ...base,
         id: `type-${index}`,
-        projectId: "p1",
+        projectIds: ["p1"],
         title: `Typed event ${category}`,
         category,
         date: "2099-10-18",
@@ -636,25 +637,17 @@ test("Split Compact keeps project actions, timeline and narrow layouts usable", 
   await design(page, "split-compact");
   await page.getByRole("button", { name: projectName, exact: true }).click();
   await expect(page.locator(".project-header")).toContainText("42");
-  const events = page.locator(
-    ".detail-columns > .events-panel:not(.notes-panel)",
-  );
+  // Events of the project live in the timeline, past and upcoming.
+  const timeline = page.getByRole("region", { name: "Timeline" });
   const notes = page.locator(".detail-columns > .notes-panel");
-  await expect(events.locator(".event-item")).toHaveCount(3);
+  await expect(timeline.locator(".timeline-entry.is-event")).toHaveCount(5);
   await expect(
-    events.getByRole("button", { name: "Past review meeting", exact: true }),
-  ).toHaveCount(0);
-  await events
-    .getByRole("button", { name: "All events (5)", exact: true })
-    .click();
-  await expect(events.locator(".event-item")).toHaveCount(5);
-  await expect(
-    events.getByRole("button", { name: "Past review meeting", exact: true }),
+    timeline.getByRole("button", {
+      name: "Event: Past review meeting",
+      exact: true,
+    }),
   ).toBeVisible();
-  await events
-    .getByRole("button", { name: "Upcoming only", exact: true })
-    .click();
-  await expect(events.locator(".event-item")).toHaveCount(3);
+  await expect(timeline.locator(".timeline-today")).toHaveCount(1);
   await expect(notes.locator(".event-item")).toHaveCount(3);
   await expect(
     notes.getByRole("button", { name: "Historical note 1", exact: true }),
@@ -669,7 +662,9 @@ test("Split Compact keeps project actions, timeline and narrow layouts usable", 
   await notes
     .getByRole("button", { name: "Recent notes", exact: true })
     .click();
-  await page.getByRole("switch", { name: "Show completed" }).check();
+  await page
+    .getByRole("switch", { name: "Show completed", exact: true })
+    .check();
   await page
     .getByRole("checkbox", {
       name: "Review compact task completed",
@@ -703,16 +698,6 @@ test("Split Compact keeps project actions, timeline and narrow layouts usable", 
       exact: true,
     }),
   ).toHaveAttribute("aria-pressed", "true");
-  await page.getByRole("button", { name: "Timeline", exact: true }).click();
-  await expect(
-    page.getByRole("button", { name: "Timeline", exact: true }),
-  ).toHaveAttribute("aria-pressed", "true");
-  await expect(events.locator(".event-item")).toHaveCount(5);
-  await expect(
-    events.getByRole("button", { name: "Past review meeting", exact: true }),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "List", exact: true }).click();
-  await expect(events.locator(".event-item")).toHaveCount(3);
   await page.screenshot({
     path: "test-results/visual/split-compact-project.png",
     fullPage: true,

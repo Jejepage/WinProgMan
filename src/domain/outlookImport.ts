@@ -259,7 +259,7 @@ export function findSimilarEvent(
   const key = title.trim().toLocaleLowerCase();
   return events.find(
     (event) =>
-      event.projectId === projectId &&
+      event.projectIds.includes(projectId) &&
       event.category !== "Notiz" &&
       event.date === date &&
       event.title.trim().toLocaleLowerCase() === key,

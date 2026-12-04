@@ -18,6 +18,8 @@ const kindLabel: Record<SearchResult["kind"] | "action", string> = {
   event: "Event",
   note: "Note",
   brainstorm: "Brainstorm",
+  info: "Info",
+  decision: "Decision",
   action: "Action",
 };
 

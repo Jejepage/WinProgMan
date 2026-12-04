@@ -34,13 +34,22 @@ export function DetailPage({
     ? detail.kind === "note" || Boolean(detail.notesOnly)
     : event?.category === "Notiz";
   const item = detail.kind === "task" ? todo : event;
-  const initialProjectId = data.projects.some((p) => p.id === detail.projectId)
-    ? detail.projectId
-    : undefined;
   const prefill =
-    detail.creating && detail.kind === "event" && detail.prefill
+    detail.creating &&
+    (detail.kind === "event" || detail.kind === "note") &&
+    detail.prefill
       ? readPrefill(detail.prefill)
       : undefined;
+  // Projects of an imported event that are created only with Save.
+  const newProjects = (prefill?.newProjects ?? []).filter(
+    (project) => !data.projects.some((p) => p.id === project.id),
+  );
+  const projects = newProjects.length
+    ? [...data.projects, ...newProjects]
+    : data.projects;
+  const initialProjectId = projects.some((p) => p.id === detail.projectId)
+    ? detail.projectId
+    : undefined;
   const detailKey = detail.creating
     ? `new-${detail.kind}-${initialProjectId || "global"}-${detail.prefill || ""}`
     : detail.id;
@@ -48,11 +57,20 @@ export function DetailPage({
     detail.kind === "project"
       ? false
       : detail.creating
-        ? !data.projects.length
+        ? !projects.length
         : !item;
-  const itemProject = data.projects.find(
-    (p) => p.id === (item?.projectId || initialProjectId),
-  );
+  const contextIds = item
+    ? "projectIds" in item
+      ? item.projectIds
+      : [item.projectId]
+    : prefill
+      ? prefill.projectIds
+      : initialProjectId
+        ? [initialProjectId]
+        : [];
+  const contextNames = contextIds
+    .map((id) => projects.find((p) => p.id === id)?.name)
+    .filter(Boolean);
   return (
     <section className="detail-page" hidden={hidden}>
       <button className="text-button breadcrumb" onClick={onClose}>
@@ -63,8 +81,8 @@ export function DetailPage({
           <h1>
             {`${detail.creating ? "New" : "Edit"} ${detail.kind === "project" ? "project" : detail.kind === "task" ? "task" : isNote ? "note" : "event"}`}
           </h1>
-          {itemProject && detail.kind !== "project" && (
-            <p className="detail-context">{itemProject.name}</p>
+          {contextNames.length > 0 && detail.kind !== "project" && (
+            <p className="detail-context">{contextNames.join(" · ")}</p>
           )}
         </div>
       </div>
@@ -111,14 +129,25 @@ export function DetailPage({
           {...shared}
           events={!detail.creating && event ? [event] : []}
           initialEvent={detail.creating ? undefined : event}
+          {...(newProjects.length
+            ? {
+                projects,
+                elementData: { ...shared.elementData, projects },
+              }
+            : {})}
           initialProjectId={initialProjectId}
-          initialDraft={prefill}
+          initialDraft={
+            prefill && {
+              ...prefill,
+              extraProjectIds: prefill.projectIds.slice(1),
+            }
+          }
           notices={
             prefill
               ? prefill.notices
               : detail.prefill && detail.creating
                 ? [
-                    "The dropped Outlook item is no longer available after reloading. Drop it again to prefill this event.",
+                    "The prefilled content is no longer available after reloading. Drop or paste it again to prefill this event.",
                   ]
                 : undefined
           }

@@ -19,7 +19,7 @@ const project: Project = {
 const event: ProjectEvent = {
   ...base,
   id: "event",
-  projectId: project.id,
+  projectIds: [project.id],
   category: "Meeting",
   title: "Planning meeting",
   date: "2026-10-16",
@@ -27,7 +27,7 @@ const event: ProjectEvent = {
 const oldNote: ProjectEvent = {
   ...base,
   id: "old-note",
-  projectId: project.id,
+  projectIds: [project.id],
   category: "Notiz",
   title: "Old idea",
   date: "2026-10-15",

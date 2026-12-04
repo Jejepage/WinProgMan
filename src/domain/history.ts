@@ -11,7 +11,8 @@ type Collection =
   | "links"
   | "quickLinks"
   | "todos"
-  | "events";
+  | "events"
+  | "eventItems";
 export const collectionByKind: Record<RecordKind, Collection> = {
   category: "projectCategories",
   project: "projects",
@@ -19,6 +20,7 @@ export const collectionByKind: Record<RecordKind, Collection> = {
   quicklink: "quickLinks",
   todo: "todos",
   event: "events",
+  eventItem: "eventItems",
 };
 export const kindOrder: RecordKind[] = [
   "category",
@@ -27,6 +29,7 @@ export const kindOrder: RecordKind[] = [
   "quicklink",
   "todo",
   "event",
+  "eventItem",
 ];
 
 /** Structural comparison that ignores the sync version counter. */
@@ -70,6 +73,25 @@ export function stamp(before: AppData, after: AppData, now: Date): AppData {
       .filter((p) => !after.projects.some((q) => q.id === p.id))
       .map((p) => p.id),
   );
+  const removedEvents = new Set(
+    before.events
+      .filter((e) => !after.events.some((f) => f.id === e.id))
+      .map((e) => e.id),
+  );
+  /** Project or event whose removal took this record along. */
+  const groupOf = (item: Base): string | undefined => {
+    const row = item as Base & {
+      projectId?: string;
+      projectIds?: string[];
+      eventId?: string;
+    };
+    if (row.projectId && removedProjects.has(row.projectId))
+      return row.projectId;
+    const project = row.projectIds?.find((id) => removedProjects.has(id));
+    if (project) return project;
+    if (row.eventId && removedEvents.has(row.eventId)) return row.eventId;
+    return undefined;
+  };
   const result: AppData = { ...after };
   for (const kind of kindOrder) {
     const name = collectionByKind[kind];
@@ -96,15 +118,13 @@ export function stamp(before: AppData, after: AppData, now: Date): AppData {
       if (next.has(id)) continue;
       const known = tombstones.get(id);
       if (known && known.rev >= (item.rev ?? 0)) continue;
-      const projectId = (item as Base & { projectId?: string }).projectId;
+      const group = groupOf(item);
       tombstones.set(id, {
         kind,
         id,
         rev: item.rev ?? 0,
         deletedAt: stamp,
-        ...(projectId && removedProjects.has(projectId)
-          ? { group: projectId }
-          : {}),
+        ...(group ? { group } : {}),
         record: item as unknown as Record<string, unknown>,
       });
     }
@@ -114,7 +134,15 @@ export function stamp(before: AppData, after: AppData, now: Date): AppData {
   return result;
 }
 
-/** Moves a deleted record (and, for a project, its dependants) back. */
+type Row = Record<string, unknown>;
+const idsOf = (value: unknown) =>
+  Array.isArray(value) ? (value as string[]) : [];
+
+/**
+ * Moves a deleted record (and, for a project or an event, its dependants)
+ * back. Dependants that no longer fit (their event or project is gone) stay
+ * in the trash; a restored project rejoins the events its elements belong to.
+ */
 export function restore(data: AppData, id: string, now: Date): AppData {
   const dead = data.tombstones.find((item) => item.id === id);
   if (!dead) throw new Error("This item is no longer in the trash.");
@@ -122,17 +150,26 @@ export function restore(data: AppData, id: string, now: Date): AppData {
     throw new Error("This item was permanently deleted.");
   if (dead.conflict) return restoreConflict(data, dead, now);
   if (dead.kind === "brainstorm") throw new Error("Unknown trash entry.");
-  const group =
-    dead.kind === "project"
-      ? data.tombstones.filter(
-          (item) => item.group === id && isRestorable(item),
-        )
-      : [];
+  const projectIds = new Set(data.projects.map((p) => p.id));
+  if (dead.kind === "project") projectIds.add(dead.id);
   if (
-    (dead.kind === "link" || dead.kind === "todo" || dead.kind === "event") &&
-    !data.projects.some((p) => p.id === dead.record.projectId)
+    (dead.kind === "link" ||
+      dead.kind === "todo" ||
+      dead.kind === "eventItem") &&
+    !projectIds.has(String(dead.record.projectId))
   )
     throw new Error("Restore the project first.");
+  if (
+    dead.kind === "event" &&
+    !idsOf(dead.record.projectIds).some((p) => projectIds.has(p))
+  )
+    throw new Error("Restore the project first.");
+  if (dead.kind === "eventItem") {
+    const event = data.events.find((e) => e.id === dead.record.eventId);
+    if (!event) throw new Error("Restore the event first.");
+    if (!event.projectIds.includes(String(dead.record.projectId)))
+      throw new Error("The project is no longer part of the event.");
+  }
   if (
     dead.kind === "category" &&
     data.projectCategories.some(
@@ -142,20 +179,77 @@ export function restore(data: AppData, id: string, now: Date): AppData {
     )
   )
     throw new Error("A category with this name already exists.");
+  const group =
+    dead.kind === "project" || dead.kind === "event"
+      ? data.tombstones.filter(
+          (item) => item.group === id && isRestorable(item),
+        )
+      : [];
+  const stamp = now.toISOString();
+  const fresh = (item: Tombstone): Row => ({
+    ...item.record,
+    updatedAt: stamp,
+  });
+
+  // Events: the live ones plus those coming back, limited to live projects.
+  const events = new Map<string, Row>(
+    data.events.map((e) => [e.id, e as unknown as Row]),
+  );
+  const back: Tombstone[] = [dead];
+  for (const item of [dead, ...group].filter((t) => t.kind === "event")) {
+    const record = fresh(item);
+    record.projectIds = idsOf(record.projectIds).filter((p) =>
+      projectIds.has(p),
+    );
+    if (!idsOf(record.projectIds).length) continue;
+    events.set(item.id, record);
+    if (item !== dead) back.push(item);
+  }
+  const rest = [dead, ...group].filter((t) => t !== dead && t.kind !== "event");
+  const restored = new Map<string, Row>();
+  for (const item of [dead, ...rest]) {
+    if (item.kind === "event") continue;
+    const record = fresh(item);
+    if (item.kind === "eventItem" || item.kind === "todo") {
+      const eventId = record.eventId as string | undefined;
+      const event = eventId ? events.get(eventId) : undefined;
+      if (eventId && !event) {
+        if (item.kind === "eventItem") continue; // its event stays deleted
+        delete record.eventId;
+      }
+      if (
+        event &&
+        !idsOf(event.projectIds).includes(String(record.projectId))
+      ) {
+        if (dead.kind !== "project" || record.projectId !== dead.id) {
+          if (item.kind === "eventItem") continue;
+          delete record.eventId;
+        } else {
+          // The restored project rejoins the event its element belongs to.
+          events.set(event.id as string, {
+            ...event,
+            projectIds: [...idsOf(event.projectIds), dead.id],
+            updatedAt: stamp,
+          });
+        }
+      }
+    }
+    restored.set(item.id, record);
+    if (item !== dead) back.push(item);
+  }
+
   const taken = new Set(data.projects.map((p) => p.number));
-  const back = [dead, ...group];
   const result: AppData = {
     ...data,
     tombstones: data.tombstones.filter(
       (item) => !back.some((b) => b.id === item.id),
     ),
+    events: [...events.values()] as never,
   };
   for (const item of back) {
+    if (item.kind === "event") continue;
     const name = collectionByKind[item.kind as RecordKind];
-    const record: Record<string, unknown> = {
-      ...item.record,
-      updatedAt: now.toISOString(),
-    };
+    const record = restored.get(item.id)!;
     if (item.kind === "project" && taken.has(Number(record.number))) {
       record.number = Math.max(AUTO_PROJECT_NUMBER, ...taken) + 1;
     }
@@ -175,7 +269,7 @@ export function restore(data: AppData, id: string, now: Date): AppData {
 }
 
 /** Label of the field that names a record, used for copies and the trash list. */
-const nameField = ["title", "name", "label"] as const;
+const nameField = ["title", "name", "label", "text"] as const;
 
 /**
  * Brings a replaced local version back as a copy next to the version that won:
@@ -200,21 +294,34 @@ function restoreConflict(data: AppData, dead: Tombstone, now: Date): AppData {
     };
   }
   const projectId = dead.record.projectId;
-  if (
-    dead.kind !== "project" &&
-    dead.kind !== "category" &&
-    dead.kind !== "quicklink"
-  ) {
-    if (!data.projects.some((p) => p.id === projectId))
+  const live = new Set(data.projects.map((p) => p.id));
+  if (dead.kind === "link" || dead.kind === "todo" || dead.kind === "eventItem")
+    if (!live.has(String(projectId)))
       throw new Error("The project of this item no longer exists.");
+  const extra: Record<string, unknown> = {};
+  if (dead.kind === "event") {
+    const ids = idsOf(dead.record.projectIds).filter((p) => live.has(p));
+    if (!ids.length)
+      throw new Error("The project of this item no longer exists.");
+    extra.projectIds = ids;
+  }
+  if (dead.kind === "eventItem" || dead.kind === "todo") {
+    const event = data.events.find((e) => e.id === dead.record.eventId);
+    const fits = event?.projectIds.includes(String(projectId));
+    if (dead.kind === "eventItem" && !fits)
+      throw new Error("The event of this item no longer exists.");
+    if (dead.kind === "todo" && dead.record.eventId !== undefined && !fits)
+      extra.eventId = undefined;
   }
   const record: Record<string, unknown> = {
     ...dead.record,
+    ...extra,
     id: crypto.randomUUID(),
     createdAt: stamp,
     updatedAt: stamp,
   };
   delete record.rev;
+  if ("eventId" in extra) delete record.eventId;
   const field = nameField.find((key) => typeof record[key] === "string");
   if (field) record[field] = `${record[field]} (other version)`;
   if (dead.kind === "project")

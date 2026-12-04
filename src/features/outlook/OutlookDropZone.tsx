@@ -7,6 +7,8 @@ import { openNewItem } from "../../ui/itemNavigation";
 import { outlookEventPrefill } from "./outlookDraft";
 import { storePrefill } from "./pendingPrefill";
 import { readOutlookItem } from "./readOutlookItem";
+import { isBackupJson } from "../../domain/eventImport";
+import { requestEventImport } from "../eventImport/importRequest";
 import "./outlook.css";
 
 const carriesFiles = (event: DragEvent) =>
@@ -59,6 +61,17 @@ export function OutlookDropZone({
     const files = Array.from(event.dataTransfer.files);
     if (busy || reading || !files.length) return;
     setError("");
+    // An event JSON (e.g. from Copilot) opens the import preview.
+    const first = files[0];
+    if (/\.json$/i.test(first.name) || first.type === "application/json") {
+      const text = await first.text();
+      if (isBackupJson(text))
+        setError(
+          "This is a full backup. Import it under Settings → Import & export.",
+        );
+      else requestEventImport(text);
+      return;
+    }
     setReading(true);
     try {
       const item = await readOutlookItem(files[0]);
@@ -81,7 +94,7 @@ export function OutlookDropZone({
     } catch (e) {
       setError(
         e instanceof Error && e.message === "This is not an Outlook item."
-          ? "Only Outlook mails and calendar items can be dropped here."
+          ? "Only Outlook mails, calendar items and event JSON files can be dropped here."
           : "The Outlook item could not be read.",
       );
     } finally {
@@ -117,7 +130,7 @@ export function OutlookDropZone({
       {children}
       {over && (
         <div className="outlook-drop-overlay" aria-hidden="true">
-          <span>Drop to create an event from Outlook</span>
+          <span>Drop to create an event from Outlook or an event JSON</span>
         </div>
       )}
     </div>

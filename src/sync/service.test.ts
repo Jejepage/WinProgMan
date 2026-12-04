@@ -26,7 +26,7 @@ describe("Synchronisierung über einen Ordner", () => {
     const b = device("bbbb");
     await a.store.importData({
       ...demoData(),
-      schemaVersion: 6,
+      schemaVersion: 7,
       exportedAt: new Date().toISOString(),
     });
     expect((await runSync({ ...a, transport })).published).toBe(true);
@@ -58,7 +58,7 @@ describe("Synchronisierung über einen Ordner", () => {
     const a = device("aaaa");
     await a.store.importData({
       ...demoData(),
-      schemaVersion: 6,
+      schemaVersion: 7,
       exportedAt: new Date().toISOString(),
     });
     await runSync({ ...a, transport });
@@ -72,7 +72,7 @@ describe("Synchronisierung über einen Ordner", () => {
     const a = device("aaaa");
     await a.store.importData({
       ...demoData(),
-      schemaVersion: 6,
+      schemaVersion: 7,
       exportedAt: new Date().toISOString(),
     });
     transport.files.set(fileName("cccc-00000000"), '{"format":1,"device');
@@ -103,7 +103,7 @@ describe("Synchronisierung über einen Ordner", () => {
     const b = device("bbbb");
     await a.store.importData({
       ...demoData(),
-      schemaVersion: 6,
+      schemaVersion: 7,
       exportedAt: new Date().toISOString(),
     });
     await runSync({ ...a, transport });
@@ -220,7 +220,7 @@ describe("Synchronisierung über einen Ordner", () => {
     const b = device("bbbb");
     await a.store.importData({
       ...demoData(),
-      schemaVersion: 6,
+      schemaVersion: 7,
       exportedAt: new Date().toISOString(),
     });
     await runSync({ ...a, transport });

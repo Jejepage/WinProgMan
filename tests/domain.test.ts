@@ -32,7 +32,9 @@ const todo = (id: string, dueDate?: string, completed = false): Todo => ({
   ...(dueDate ? { dueDate } : {}),
 });
 const event = (id: string, date: string, time?: string): ProjectEvent => ({
-  ...base,
+  createdAt: base.createdAt,
+  updatedAt: base.updatedAt,
+  projectIds: [base.projectId],
   id,
   title: id,
   date,
@@ -161,8 +163,8 @@ describe("fachliche Kalendergrenzen", () => {
       { ...todo("done", "2026-10-12", true), projectId: "q" },
     ];
     data.events = [
-      { ...event("past", "2026-10-12"), projectId: "r" },
-      { ...event("today", "2026-10-13", "00:00"), projectId: "s" },
+      { ...event("past", "2026-10-12"), projectIds: ["r"] },
+      { ...event("today", "2026-10-13", "00:00"), projectIds: ["s"] },
     ];
     expect(activeProjects(data, "2026-10-13").map((p) => p.id)).toEqual([
       "p",

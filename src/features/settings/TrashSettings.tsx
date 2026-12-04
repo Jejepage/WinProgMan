@@ -20,10 +20,17 @@ const kindLabel: Record<Tombstone["kind"], string> = {
   quicklink: "Dashboard link",
   todo: "Task",
   event: "Event",
+  eventItem: "Info/Decision",
   brainstorm: "Brainstorm",
 };
 const title = (item: Tombstone) =>
-  String(item.record.title ?? item.record.name ?? item.record.label ?? "");
+  String(
+    item.record.title ??
+      item.record.name ??
+      item.record.label ??
+      item.record.text ??
+      "",
+  );
 const ignored = new Set(["id", "rev", "createdAt", "updatedAt"]);
 const show = (value: unknown) =>
   value === undefined
@@ -96,11 +103,17 @@ export function TrashSettings({
   onChange: (change: DomainChange) => Promise<boolean>;
 }) {
   const own = deviceId();
+  const parents = new Set(
+    tombstones.filter((item) => isRestorable(item)).map((item) => item.id),
+  );
+  const dependants = (id: string) =>
+    tombstones.filter((item) => item.group === id && isRestorable(item)).length;
   const items = tombstones
     .filter(
       (item) =>
         isRestorable(item) &&
-        !item.group && // dependants come back with their project
+        // dependants come back with their project or event
+        (!item.group || !parents.has(item.group)) &&
         (!item.conflict || item.conflict.by === own), // other computers' conflict copies are theirs
     )
     .sort((a, b) => (a.deletedAt < b.deletedAt ? 1 : -1));
@@ -114,8 +127,9 @@ export function TrashSettings({
       <p className="description">
         Deleted items stay here for {TOMBSTONE_RETENTION_DAYS} days and can be
         restored. Restoring a project brings back its tasks, events, notes and
-        links. Versions replaced by a newer edit from another computer are kept
-        here too; restoring one adds it as a copy.
+        links; restoring an event brings back its tasks, infos and decisions.
+        Versions replaced by a newer edit from another computer are kept here
+        too; restoring one adds it as a copy.
       </p>
       {items.length === 0 ? (
         <p className="empty">The trash is empty.</p>
@@ -130,6 +144,9 @@ export function TrashSettings({
                   {item.kind === "brainstorm"
                     ? "text"
                     : title(item) || "Untitled"}
+                  {!item.conflict && dependants(item.id) > 0 && (
+                    <small> · with {dependants(item.id)} related items</small>
+                  )}
                   <small>
                     {item.conflict
                       ? ` · changed on ${item.conflict.device}, your version is kept here (${formatTimestampDate(item.deletedAt)})`

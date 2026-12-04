@@ -7,10 +7,14 @@ import { openItem, openNewItem } from "../../ui/itemNavigation";
 import { SearchField } from "../../ui/components";
 import {
   metadata,
+  type AppData,
   type DomainChange,
   type Project,
   type Todo,
 } from "../../domain/types";
+import { EventRef } from "../../ui/EventRef";
+import { matchesOwnerFilter, type OwnerFilter } from "../../domain/projectView";
+import { personNames } from "../../domain/queries";
 import {
   dueGroup,
   formatTimestampDate,
@@ -69,7 +73,18 @@ interface Props {
   busy: boolean;
   onChange: (change: DomainChange) => Promise<boolean>;
   onProject: (id: string) => void;
+  /** Events and names for origin links and the responsible person. */
+  elementData?: Pick<AppData, "projects" | "todos" | "events" | "eventItems">;
 }
+const ownerFilters: { value: OwnerFilter; label: string; title: string }[] = [
+  { value: "mine", label: "Mine", title: "Tasks you are responsible for" },
+  {
+    value: "waiting",
+    label: "Waiting for",
+    title: "Tasks someone else is responsible for, by person",
+  },
+  { value: "all", label: "All", title: "All tasks" },
+];
 export function TodosPanel({
   initialTodo,
   initialProjectId,
@@ -91,9 +106,16 @@ export function TodosPanel({
   busy,
   onChange,
   onProject,
+  elementData,
 }: Props) {
   // Completed tasks stay hidden until "Show completed" is switched on.
   const [showCompleted, setShowCompleted] = useState(false);
+  const [ownerFilter, setOwnerFilter] = useState<OwnerFilter>("mine");
+  const waiting = ownerFilter === "waiting";
+  const eventOf = (todo: Todo) =>
+    todo.eventId
+      ? elementData?.events.find((event) => event.id === todo.eventId)
+      : undefined;
   const [sort, setSort] = useState<{ key: SortKey; desc: boolean } | null>(
     null,
   );
@@ -114,11 +136,13 @@ export function TodosPanel({
   const visible = todos.filter(
     (todo) =>
       (showCompleted || !todo.completed) &&
+      matchesOwnerFilter(ownerFilter, todo) &&
       (!activeProjectFilter || todo.projectId === activeProjectFilter) &&
       matchesSearch(
         search,
         todo.title,
         projects.find((project) => project.id === todo.projectId)?.name || "",
+        todo.owner ?? "",
       ),
   );
   const editing = initialTodo || null;
@@ -142,20 +166,30 @@ export function TodosPanel({
   }
   const groupOf = (todo: Todo): DueGroup | "completed" =>
     todo.completed ? "completed" : dueGroup(todo, today);
-  if (grouped)
+  const personOf = (todo: Todo) => todo.owner?.trim() ?? "";
+  if (waiting)
+    // Waiting for: one section per person, open before completed.
+    sortedVisible.sort(
+      (a, b) =>
+        personOf(a).localeCompare(personOf(b), "de", { sensitivity: "base" }) ||
+        Number(a.completed) - Number(b.completed),
+    );
+  else if (grouped)
     sortedVisible.sort(
       (a, b) => groupOrder.indexOf(groupOf(a)) - groupOrder.indexOf(groupOf(b)),
     );
   const sectionOf = (todo: Todo) =>
-    grouped
-      ? groupLabels[groupOf(todo)]
-      : compactSections
-        ? todo.completed
-          ? "Completed"
-          : todo.doNext
-            ? "Do next"
-            : "Open tasks"
-        : "";
+    waiting
+      ? `Waiting for ${personOf(todo)}`
+      : grouped
+        ? groupLabels[groupOf(todo)]
+        : compactSections
+          ? todo.completed
+            ? "Completed"
+            : todo.doNext
+              ? "Do next"
+              : "Open tasks"
+          : "";
   const sortHeader = (key: SortKey, label: string) => {
     const active = sort?.key === key;
     return (
@@ -215,6 +249,9 @@ export function TodosPanel({
   const [title, setTitle] = useState(initialTodo?.title || "");
   const [date, setDate] = useState(initialTodo?.dueDate || "");
   const [doNext, setDoNext] = useState(Boolean(initialTodo?.doNext));
+  const [responsible, setResponsible] = useState(initialTodo?.owner ?? "");
+  const origin = initialTodo ? eventOf(initialTodo) : undefined;
+  const names = elementData ? personNames(elementData) : [];
   const [owner, setOwner] = useState(
     initialTodo?.projectId ||
       initialProjectId ||
@@ -233,6 +270,7 @@ export function TodosPanel({
       title !== (initialTodo?.title || "") ||
       date !== (initialTodo?.dueDate || "") ||
       doNext !== Boolean(initialTodo?.doNext) ||
+      responsible.trim() !== (initialTodo?.owner ?? "") ||
       owner !== initialOwner.current,
     onCancel: () => (detailOnly ? onClose?.() : setAdding(false)),
   });
@@ -250,6 +288,12 @@ export function TodosPanel({
     else delete value.doNext;
     if (date) value.dueDate = date;
     else delete value.dueDate;
+    const person = responsible.trim();
+    const known = names.find(
+      (name) => name.toLocaleLowerCase("de") === person.toLocaleLowerCase("de"),
+    );
+    if (person) value.owner = known ?? person;
+    else delete value.owner;
     if (await onChange({ type: "todo.save", value })) {
       if (detailOnly) {
         onClose?.();
@@ -301,6 +345,24 @@ export function TodosPanel({
             {headerTarget ? createPortal(addButton, headerTarget) : addButton}
           </div>
           <div className="task-filters actions" aria-label="Task filter">
+            <div
+              className="actions owner-filter"
+              role="group"
+              aria-label="Responsible"
+            >
+              {ownerFilters.map((item) => (
+                <button
+                  key={item.value}
+                  type="button"
+                  className={`button ${ownerFilter === item.value ? "" : "secondary"}`}
+                  aria-pressed={ownerFilter === item.value}
+                  title={item.title}
+                  onClick={() => setOwnerFilter(item.value)}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
             <label className="show-completed-toggle">
               <input
                 type="checkbox"
@@ -377,6 +439,21 @@ export function TodosPanel({
                 onChange={(e) => setDate(e.target.value)}
               />
             </label>
+            <label className="field">
+              Responsible (optional)
+              <input
+                list="task-responsible-names"
+                value={responsible}
+                placeholder="Me"
+                title="Empty means you. Someone else's task shows under Waiting for."
+                onChange={(e) => setResponsible(e.target.value)}
+              />
+              <datalist id="task-responsible-names">
+                {names.map((name) => (
+                  <option key={name} value={name} />
+                ))}
+              </datalist>
+            </label>
             {!projectId && (
               <label className="field">
                 Project
@@ -384,11 +461,16 @@ export function TodosPanel({
                   value={owner}
                   onChange={(e) => setOwner(e.target.value)}
                 >
-                  {projects.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                    </option>
-                  ))}
+                  {projects
+                    .filter(
+                      // A task from an event stays with one of its projects.
+                      (p) => !origin || origin.projectIds.includes(p.id),
+                    )
+                    .map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                      </option>
+                    ))}
                 </select>
               </label>
             )}
@@ -403,6 +485,12 @@ export function TodosPanel({
                 ? "Do next (reopen task first)"
                 : "Do next"}
             </label>
+            {origin && (
+              <p className="field task-origin">
+                <span>From event</span>
+                <EventRef event={origin} />
+              </p>
+            )}
           </div>
           <div className="actions">
             <button className="button" disabled={busy}>
@@ -476,9 +564,18 @@ export function TodosPanel({
             <p className="empty">
               {search.trim()
                 ? "No tasks match this search and filter."
-                : !showCompleted && todos.length
-                  ? "No open tasks. Switch on Show completed to see finished ones."
-                  : "No tasks yet. Add the next step."}
+                : ownerFilter !== "all" &&
+                    todos.some(
+                      (t) =>
+                        (showCompleted || !t.completed) &&
+                        !matchesOwnerFilter(ownerFilter, t),
+                    )
+                  ? ownerFilter === "mine"
+                    ? "No tasks of yours here. Switch to Waiting for or All to see the others."
+                    : "Nobody else has a task here."
+                  : !showCompleted && todos.length
+                    ? "No open tasks. Switch on Show completed to see finished ones."
+                    : "No tasks yet. Add the next step."}
               {!search.trim() && !todos.length && projects.length > 0 && (
                 <>
                   {" "}
@@ -526,7 +623,7 @@ export function TodosPanel({
                         sectionOf(todo) !==
                           sectionOf(sortedVisible[index - 1])) && (
                         <tr
-                          className={`task-section ${grouped ? "due-section" : "split-only"} ${grouped ? `due-${groupOf(todo)}` : !todo.completed && todo.doNext ? "next-section" : ""}`}
+                          className={`task-section ${waiting ? "due-section person-section" : grouped ? "due-section" : "split-only"} ${waiting ? "" : grouped ? `due-${groupOf(todo)}` : !todo.completed && todo.doNext ? "next-section" : ""}`}
                         >
                           <th
                             colSpan={
@@ -591,6 +688,17 @@ export function TodosPanel({
                         </button>
                         {todo.doNext && !todo.completed && (
                           <span className="do-next-badge">Do next</span>
+                        )}
+                        {todo.owner && !waiting && (
+                          <span
+                            className="waiting-badge"
+                            title={`Waiting for ${todo.owner}`}
+                          >
+                            → {todo.owner}
+                          </span>
+                        )}
+                        {eventOf(todo) && (
+                          <EventRef event={eventOf(todo)!} disabled={busy} />
                         )}
                       </td>
                       {!projectId && (

@@ -4,6 +4,11 @@ import { ProjectHeader } from "../../features/projects/ProjectHeader";
 import { TodosPanel } from "../../features/todos/TodosPanel";
 import { projectNumberLabel } from "../../ui/labels";
 import { formatDate } from "../../domain/queries";
+import { eventsOfProject } from "../../domain/eventElements";
+import {
+  ProjectItemsPanel,
+  ProjectTimeline,
+} from "../../features/projects/ProjectElements";
 import type { AppData, DomainChange, Project } from "../../domain/types";
 import type { QuickProjectFields } from "../../domain/projectFields";
 import type { PanelShared } from "../types";
@@ -79,19 +84,34 @@ export function ProjectPage({
               tasks completed
             </span>
           </div>
-          <div className="detail-columns">
+          <div className="detail-columns project-elements">
             <TodosPanel
               key={`todo-${project.id}`}
               {...shared}
+              heading="Open tasks"
               projectId={project.id}
               todos={data.todos.filter((t) => t.projectId === project.id)}
             />
-            <EventsPanel
-              key={`event-${project.id}`}
-              {...shared}
-              compactPreview={compact}
+            <ProjectItemsPanel
+              key={`decisions-${project.id}`}
+              data={data}
               projectId={project.id}
-              events={data.events.filter((e) => e.projectId === project.id)}
+              kind="decision"
+              busy={busy}
+            />
+            <ProjectItemsPanel
+              key={`infos-${project.id}`}
+              data={data}
+              projectId={project.id}
+              kind="info"
+              busy={busy}
+            />
+            <ProjectTimeline
+              key={`timeline-${project.id}`}
+              data={data}
+              project={project}
+              today={shared.today}
+              busy={busy}
             />
             <EventsPanel
               key={`notes-${project.id}`}
@@ -99,9 +119,7 @@ export function ProjectPage({
               compactPreview={compact}
               notesOnly
               projectId={project.id}
-              events={data.events.filter(
-                (event) => event.projectId === project.id,
-              )}
+              events={eventsOfProject(data.events, project.id)}
             />
           </div>
         </div>

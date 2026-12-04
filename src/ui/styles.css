@@ -1961,7 +1961,10 @@ button.project-resource {
   align-items: center;
   gap: 8px;
 }
-.events-panel .event-row > .project-link {
+.events-panel .event-row > .event-projects {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
   flex: 0 0 clamp(180px, 22vw, 300px);
   width: clamp(180px, 22vw, 300px);
   max-width: 100%;
@@ -2101,7 +2104,7 @@ button.project-resource {
   .sidebar-icons .sidebar-bottom .text-button {
     width: auto;
   }
-  .events-panel .event-row > .project-link {
+  .events-panel .event-row > .event-projects {
     flex-basis: 100%;
     width: auto;
   }
@@ -2724,4 +2727,345 @@ select.quick-owner:focus-visible {
 }
 .project-date {
   white-space: nowrap;
+}
+
+/* Further projects of an event: removable chips plus an add dropdown. */
+.project-multi-select {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.project-chips {
+  display: contents;
+  list-style: none;
+}
+.project-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 4px 2px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-muted, transparent);
+  font-size: 0.9em;
+}
+.project-chip .icon-button {
+  min-width: 0;
+  min-height: 0;
+  padding: 2px;
+}
+.project-multi-select select {
+  width: auto;
+  min-width: 160px;
+}
+
+/* "Elements" area of the event editor: quick entry plus three groups. */
+.event-elements {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.event-elements h3,
+.event-elements h4 {
+  margin: 0;
+}
+.event-elements h4 {
+  margin-top: 6px;
+  font-size: 0.95em;
+}
+.element-entry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.element-entry .element-kinds .button {
+  padding-inline: 10px;
+}
+.element-input {
+  position: relative;
+  flex: 1 1 260px;
+}
+.element-input > input {
+  width: 100%;
+}
+.element-suggestions {
+  position: absolute;
+  z-index: 5;
+  top: 100%;
+  left: 0;
+  min-width: 180px;
+  margin: 2px 0 0;
+  padding: 4px;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface, #fff);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 12%);
+}
+.element-suggestions .text-button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 3px 6px;
+}
+.element-hint {
+  margin: 0;
+  font-size: 0.85em;
+}
+.element-group ul {
+  display: grid;
+  gap: 4px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.element-group .empty {
+  margin: 2px 0;
+  font-size: 0.9em;
+}
+.element-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.element-row .element-text {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+.element-row .element-person {
+  flex: 0 1 150px;
+  min-width: 90px;
+}
+.element-row .element-due {
+  flex: 0 0 auto;
+  width: auto;
+}
+.element-row .element-project {
+  flex: 0 1 170px;
+  width: auto;
+}
+.element-row.is-done .element-text {
+  text-decoration: line-through;
+  opacity: 0.7;
+}
+.element-decision .element-text {
+  font-weight: 600;
+}
+.element-move {
+  grid-column: 1 / -1;
+}
+.element-row > .icon-button {
+  margin-left: auto;
+}
+.element-row .element-text {
+  flex-basis: 200px;
+}
+
+/* Small reference to the event an element came from. */
+.event-ref {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+  vertical-align: middle;
+  cursor: pointer;
+}
+.event-ref:hover:not(:disabled) {
+  color: var(--accent);
+  border-color: currentColor;
+}
+.event-ref-title {
+  overflow: hidden;
+  max-width: 220px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.waiting-badge {
+  margin-left: 6px;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.owner-filter .button {
+  padding-inline: 10px;
+}
+.task-origin {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.task-origin .event-ref {
+  margin-left: 0;
+}
+.element-counts {
+  display: inline-flex;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.element-count.is-decision {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* Project page: decision log and infos. */
+.item-log {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.item-log-entry {
+  display: grid;
+  grid-template-columns: 70px 1fr;
+  gap: 8px;
+  align-items: baseline;
+}
+.item-log-entry time {
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.item-log-entry.is-decision .item-log-text {
+  font-weight: 600;
+}
+.item-log-meta {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  margin-left: 6px;
+}
+.item-log-meta .event-ref {
+  margin-left: 0;
+}
+.decided-by {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* Project page timeline: decisions stand out, events are quiet dots. */
+.timeline-list {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.timeline-entry {
+  display: grid;
+  grid-template-columns: 92px 18px 1fr;
+  align-items: center;
+  min-height: 24px;
+}
+.timeline-date {
+  color: var(--muted);
+  font-size: 12px;
+  text-align: right;
+  padding-right: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.timeline-mark {
+  justify-self: center;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--muted);
+  opacity: 0.6;
+}
+.timeline-entry.is-decision .timeline-mark {
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  background: var(--accent);
+  opacity: 1;
+  transform: rotate(45deg);
+}
+.timeline-entry.is-info .timeline-mark {
+  width: 8px;
+  height: 8px;
+  background: #3a9bd9;
+  opacity: 0.9;
+}
+.timeline-entry.is-task .timeline-mark {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: #3c9a5f;
+  opacity: 0.9;
+}
+.timeline-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  min-width: 0;
+  padding-left: 4px;
+}
+.timeline-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 0;
+  background: none;
+  padding: 0;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.timeline-text:hover:not(:disabled) {
+  color: var(--accent);
+  text-decoration: underline;
+}
+.timeline-entry.is-event .timeline-text {
+  color: var(--muted);
+  font-size: 12px;
+}
+.timeline-entry.is-decision .timeline-text {
+  font-weight: 600;
+}
+.timeline-entry.is-task .timeline-text {
+  text-decoration: line-through;
+  opacity: 0.75;
+}
+.timeline-person,
+.timeline-project {
+  color: var(--muted);
+  font-size: 11px;
+}
+.timeline-body .event-ref {
+  margin-left: 0;
+}
+.timeline-today {
+  margin: 6px 0;
+  padding: 2px 0 2px 110px;
+  border-top: 1px dashed var(--accent);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* Buttons side by side in a section heading (paste event JSON + add). */
+.heading-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
 }

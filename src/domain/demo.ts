@@ -76,7 +76,7 @@ export function demoData(): AppData {
     events: [
       {
         ...metadata(),
-        projectId: active.id,
+        projectIds: [active.id],
         category: "Meeting",
         title: "Entwurf abstimmen",
         date: date(3),
@@ -84,7 +84,7 @@ export function demoData(): AppData {
       },
       {
         ...metadata(),
-        projectId: active.id,
+        projectIds: [active.id],
         category: "Telefonat",
         title: "Rückmeldung zum Konzept",
         date: date(0),
@@ -93,14 +93,14 @@ export function demoData(): AppData {
       },
       {
         ...metadata(),
-        projectId: active.id,
+        projectIds: [active.id],
         category: "Milestone",
         title: "Konzept steht",
         date: date(-3),
       },
       {
         ...metadata(),
-        projectId: active.id,
+        projectIds: [active.id],
         category: "Beschluss",
         title: "Umfang festgelegt",
         date: date(-5),
@@ -108,7 +108,7 @@ export function demoData(): AppData {
       },
       {
         ...metadata(),
-        projectId: active.id,
+        projectIds: [active.id],
         category: "Notiz",
         title: "Ideen für die Startseite",
         date: date(0),
@@ -116,11 +116,12 @@ export function demoData(): AppData {
       },
       {
         ...metadata(),
-        projectId: resting.id,
+        projectIds: [resting.id],
         category: "Milestone",
         title: "Arbeitsplatz fertig",
         date: date(-7),
       },
     ],
+    eventItems: [],
   };
 }

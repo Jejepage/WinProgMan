@@ -1,0 +1,126 @@
+.event-import-backdrop {
+  padding-top: 6vh;
+}
+
+.event-import {
+  width: min(720px, calc(100vw - 32px));
+  max-height: 88vh;
+  background: var(--surface);
+  box-shadow: 0 18px 50px rgb(10 20 35 / 35%);
+  overflow: auto;
+  display: grid;
+  gap: 12px;
+}
+
+.event-import h2 {
+  margin: 0;
+}
+
+.event-import textarea {
+  width: 100%;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 12px;
+  resize: vertical;
+}
+
+.event-import .message {
+  margin: 0;
+}
+
+.event-import-preview {
+  display: grid;
+  gap: 10px;
+}
+
+.event-import-title {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: baseline;
+  margin: 0;
+}
+
+.event-import-title span,
+.event-import-counts,
+.event-import-elements small,
+.event-import .hint {
+  color: var(--muted);
+}
+
+.event-import-counts,
+.event-import .hint {
+  margin: 0;
+  font-size: 13px;
+}
+
+.event-import-projects {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+.event-import-projects caption {
+  text-align: left;
+  font-weight: 600;
+  padding-bottom: 4px;
+}
+
+.event-import-projects th,
+.event-import-projects td {
+  padding: 4px 8px 4px 0;
+  text-align: left;
+  vertical-align: middle;
+}
+
+.event-import-projects th {
+  font-weight: 500;
+  width: 40%;
+  overflow-wrap: anywhere;
+}
+
+.event-import-projects select {
+  max-width: 100%;
+}
+
+.event-import-unknown {
+  margin-left: 8px;
+  font-size: 12px;
+  font-style: italic;
+  color: var(--muted);
+}
+
+.event-import-elements,
+.event-import-warnings {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 4px;
+}
+
+.event-import-elements li {
+  display: grid;
+  grid-template-columns: 72px 1fr;
+  column-gap: 8px;
+  font-size: 14px;
+}
+
+.event-import-elements small {
+  grid-column: 2;
+}
+
+.event-import-kind {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.event-import-elements .is-decision .event-import-kind {
+  color: var(--accent);
+}
+
+.event-import-warnings li {
+  font-size: 13px;
+  padding: 4px 8px;
+  border-left: 3px solid var(--accent);
+  background: var(--accent-soft);
+}

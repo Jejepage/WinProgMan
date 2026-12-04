@@ -127,15 +127,15 @@ export function DashboardPage({
     .sort((a, b) => a.number - b.number);
   const projectRow = (p: AppData["projects"][number]) => {
     const taskCount = open.filter((task) => task.projectId === p.id).length;
-    const eventCount = coming.filter(
-      (event) => event.projectId === p.id,
+    const eventCount = coming.filter((event) =>
+      event.projectIds.includes(p.id),
     ).length;
     const projectTodos = sortTodos(
       open.filter((todo) => todo.projectId === p.id),
     );
     // Upcoming events with the next one first.
     const projectEvents = orderEventsForList(
-      coming.filter((event) => event.projectId === p.id),
+      coming.filter((event) => event.projectIds.includes(p.id)),
       today,
     ).upcoming;
     return (

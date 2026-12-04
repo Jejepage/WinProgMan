@@ -336,7 +336,8 @@ describe("Prefilled event", () => {
       "2026-10-20",
     );
     expect(prefill).toMatchObject({
-      projectId: "p1",
+      projectIds: ["p1"],
+      source: "outlook",
       category: "Mail",
       title: "Offer",
       date: "2026-10-15",
@@ -405,7 +406,7 @@ describe("Prefilled event", () => {
         id,
         createdAt: "2026-10-01T00:00:00.000Z",
         updatedAt: "2026-10-01T00:00:00.000Z",
-        projectId: "p1",
+        projectIds: ["p1"],
         category,
         title,
         date: "2026-10-21",

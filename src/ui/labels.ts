@@ -31,8 +31,8 @@ const errorTranslations: Record<string, string> = {
   "UTC-Zeitstempel erwartet.": "Expected a UTC timestamp.",
   "Ungültiger Zeitstempel.": "Invalid timestamp.",
   "Gültiges Datum YYYY-MM-DD erwartet.": "Expected a valid YYYY-MM-DD date.",
-  "Nur Sicherungsformat 1, 2, 3, 4, 5 und 6 werden unterstützt.":
-    "Only backup formats 1, 2, 3, 4, 5 and 6 are supported.",
+  "Nur Sicherungsformat 1 bis 7 wird unterstützt.":
+    "Only backup formats 1 to 7 are supported.",
   "Nichtnegative ganze Projektnummer erwartet.":
     "Expected a non-negative whole project number.",
   "Diese Projektnummer ist bereits vergeben.":
@@ -52,6 +52,15 @@ const errorTranslations: Record<string, string> = {
   "Unbekannte Ereigniskategorie.": "Unknown event category.",
   "Uhrzeit HH:mm erwartet.": "Expected HH:mm time.",
   "Unbekanntes Notizformat.": "Unknown note format.",
+  "Mindestens ein Projekt erwartet.": "Expected at least one project.",
+  "Projekt doppelt aufgeführt.": "Project listed twice.",
+  "Unbekannte Quelle.": "Unknown source.",
+  "Ereignis existiert nicht.": "Event does not exist.",
+  "Projekt gehört nicht zum Ereignis.": "Project is not part of the event.",
+  "Unbekannte Elementart.": "Unknown element kind.",
+  "Zahl erwartet.": "Expected a number.",
+  "Name ohne führende oder folgende Leerzeichen erwartet.":
+    "Expected a name without leading or trailing spaces.",
   Sicherung: "Backup",
   "Lokaler Speicher konnte nicht geöffnet werden.":
     "Unable to open local storage.",

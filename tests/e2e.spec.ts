@@ -91,7 +91,9 @@ test("vollständiger CRUD-Ablauf, Timeline, Sicherung und atomarer Import", asyn
     .fill("2020-01-01");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.locator(".todo-item")).toContainText("Overdue");
-  await page.getByRole("switch", { name: "Show completed" }).check();
+  await page
+    .getByRole("switch", { name: "Show completed", exact: true })
+    .check();
   await page
     .getByRole("checkbox", { name: "Aufgabe prüfen completed", exact: true })
     .click();
@@ -131,6 +133,17 @@ test("vollständiger CRUD-Ablauf, Timeline, Sicherung und atomarer Import", asyn
   await editor.getByLabel("Date", { exact: true }).fill("2099-01-01");
   await editor.getByLabel("Time (optional)").fill("09:30");
   await editor.getByRole("button", { name: "Save", exact: true }).click();
+  // On the project page the event is a timeline entry.
+  await expect(
+    page
+      .getByRole("region", { name: "Timeline" })
+      .locator(".timeline-entry.is-event"),
+  ).toHaveText(/Meeting prüfen/);
+  // The full event list with note preview lives under Events.
+  await page
+    .getByRole("navigation")
+    .getByRole("button", { name: "Events", exact: true })
+    .click();
   const eventEditor = await openEditor(
     page,
     page.getByRole("button", {
@@ -188,13 +201,21 @@ test("vollständiger CRUD-Ablauf, Timeline, Sicherung und atomarer Import", asyn
     .locator('section[aria-label="Events"]')
     .getByLabel("Category", { exact: true })
     .selectOption("");
+  await page
+    .getByRole("button", { name: /Projects/, exact: false })
+    .first()
+    .click();
+  await page
+    .getByRole("button", { name: "Geprüftes Projekt", exact: true })
+    .click();
   await page.getByRole("button", { name: "Add note", exact: true }).click();
   await expect(editor.getByLabel("Category", { exact: true })).toHaveCount(0);
   await expect(editor.getByLabel("Date", { exact: true })).toHaveValue(
     /^\d{4}-\d{2}-\d{2}$/,
   );
   await editor.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.locator(".event-item")).toHaveCount(2);
+  await expect(page.locator(".notes-panel .event-item")).toHaveCount(1);
+  await expect(page.locator(".timeline-entry.is-event")).toHaveCount(1);
 
   await page.reload();
   await page
@@ -207,7 +228,8 @@ test("vollständiger CRUD-Ablauf, Timeline, Sicherung und atomarer Import", asyn
   await expect(page.locator(".todo-item")).toContainText(
     "Aufgabe fertig prüfen",
   );
-  await expect(page.locator(".event-item")).toHaveCount(2);
+  await expect(page.locator(".notes-panel .event-item")).toHaveCount(1);
+  await expect(page.locator(".timeline-entry.is-event")).toHaveCount(1);
   await expect(linkRow).toContainText("C:\\Projekte\\Dokumentation");
 
   await page
@@ -240,7 +262,7 @@ test("vollständiger CRUD-Ablauf, Timeline, Sicherung und atomarer Import", asyn
     buffer: Buffer.from(JSON.stringify({ ...backup, schemaVersion: 999 })),
   });
   await expect(page.getByRole("alert")).toContainText(
-    "Only backup formats 1, 2, 3, 4, 5 and 6 are supported.",
+    "Only backup formats 1 to 7 are supported.",
   );
   await expect(
     page.getByRole("heading", { name: "Geprüftes Projekt", exact: true }),
@@ -270,7 +292,7 @@ test("vollständiger CRUD-Ablauf, Timeline, Sicherung und atomarer Import", asyn
   await openEditor(
     page,
     page.getByRole("button", {
-      name: "Open event Meeting prüfen",
+      name: "Event: Meeting prüfen",
       exact: true,
     }),
   );
@@ -294,6 +316,7 @@ test("vollständiger CRUD-Ablauf, Timeline, Sicherung und atomarer Import", asyn
     .getByRole("button", { name: "Move to trash", exact: true })
     .click();
   await expect(page.locator(".event-item")).toHaveCount(1);
+  await expect(page.locator(".timeline-entry")).toHaveCount(0);
   const deleteTaskEditor = await openEditor(
     page,
     page.getByRole("button", {
@@ -321,7 +344,8 @@ test("vollständiger CRUD-Ablauf, Timeline, Sicherung und atomarer Import", asyn
   await expect(page.getByRole("status")).toContainText("Backup imported");
   await page.locator(".projects-table .project-title").click();
   await expect(page.locator(".todo-item")).toHaveCount(1);
-  await expect(page.locator(".event-item")).toHaveCount(2);
+  await expect(page.locator(".notes-panel .event-item")).toHaveCount(1);
+  await expect(page.locator(".timeline-entry.is-event")).toHaveCount(1);
   await expect(linkRow).toHaveCount(1);
   await page.locator(".breadcrumb").click();
   await page
@@ -366,9 +390,9 @@ test("schmales Fenster und explizite Beispieldaten", async ({ page }) => {
     .click();
   await page.locator(".project-title").first().click();
   await page
-    .locator('section[aria-label="Events"]')
-    .getByRole("button", { name: "Timeline", exact: true })
-    .click();
+    .getByRole("region", { name: "Timeline" })
+    .getByRole("switch", { name: "Show infos" })
+    .check();
   await assertNoOverflow();
   await page.getByRole("button", { name: "Add event", exact: true }).click();
   await assertNoOverflow();
@@ -473,7 +497,7 @@ test("Projektstatus und Kategorien bleiben erhalten; Überblick zeigt alle offen
   const backup = JSON.parse(
     await readFile((await (await downloadEvent).path())!, "utf8"),
   );
-  expect(backup.schemaVersion).toBe(6);
+  expect(backup.schemaVersion).toBe(7);
   expect(backup.projectCategories[0].name).toBe("Persönlich");
   expect(backup.projects[0].status).toBe("Pausiert");
   expect(backup.projects[0].categoryId).toBe(backup.projectCategories[0].id);
@@ -649,7 +673,7 @@ test("Markdown-Notizen, formatierte Zwischenablage und alte Klartext-Sicherungen
   const backup = JSON.parse(
     await readFile((await (await downloaded).path())!, "utf8"),
   );
-  expect(backup.schemaVersion).toBe(6);
+  expect(backup.schemaVersion).toBe(7);
   expect(backup.events[0].note).toBe(markdown);
   expect(backup.events[0].noteFormat).toBe("markdown");
   const legacyNote = "**Klartext bleibt Klartext**\n<script>kein HTML</script>";
@@ -660,6 +684,10 @@ test("Markdown-Notizen, formatierte Zwischenablage und alte Klartext-Sicherungen
     note: legacyNote,
   };
   delete legacyEvent.noteFormat;
+  // Format 2 knows a single projectId per event.
+  legacyEvent.projectId = legacyEvent.projectIds[0];
+  delete legacyEvent.projectIds;
+  delete legacyEvent.source;
   const legacy = {
     ...structuredClone(backup),
     schemaVersion: 2,
@@ -668,6 +696,7 @@ test("Markdown-Notizen, formatierte Zwischenablage und alte Klartext-Sicherungen
   delete legacy.brainstorm;
   delete legacy.tombstones;
   delete legacy.quickLinks;
+  delete legacy.eventItems;
   for (const list of [
     legacy.projects,
     legacy.links,
@@ -916,11 +945,13 @@ test("Add task and Add event use detail pages, preserve filters and only save co
   for (const item of [...backup.todos, ...backup.events]) {
     expect(item.title).not.toMatch(/^Verworfen/);
     if (item.title.startsWith("Projekt-"))
-      expect(item.projectId).toBe(owner.id);
+      expect(item.projectId ?? item.projectIds?.[0]).toBe(owner.id);
   }
   await page.reload();
   await nav.getByRole("button", { name: "Tasks", exact: true }).click();
-  await page.getByRole("switch", { name: "Show completed" }).check();
+  await page
+    .getByRole("switch", { name: "Show completed", exact: true })
+    .check();
   await expect(page.locator(".tasks-table tbody tr")).toHaveCount(6);
   await nav.getByRole("button", { name: "Events", exact: true }).click();
   await expect(page.locator(".event-item")).toHaveCount(7);
@@ -966,7 +997,9 @@ test("text search combines with existing list filters and can be cleared", async
   await expect(
     page.getByText("No tasks match this search and filter."),
   ).toBeVisible();
-  await page.getByRole("switch", { name: "Show completed" }).check();
+  await page
+    .getByRole("switch", { name: "Show completed", exact: true })
+    .check();
   await expect(page.locator(".tasks-table tbody tr")).toHaveCount(1);
   await page.getByRole("button", { name: "Clear search" }).click();
   await expect(page.locator(".tasks-table tbody tr")).toHaveCount(4);

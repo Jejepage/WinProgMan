@@ -78,22 +78,27 @@ export function mergeData(
   for (const [id, stone] of dead)
     if (!records.has(id)) tombstones.set(id, stone);
 
-  // A surviving dependant revives its deleted project: the edit wins.
-  const projectOf = (row: Row) => row.projectId as string | undefined;
-  for (const entry of [...live.values()]) {
-    const id = projectOf(entry.row);
-    if (!id || live.has(id)) continue;
+  // A surviving dependant revives its deleted parent: the edit wins.
+  const revive = (id: string | undefined, kind: RecordKind) => {
+    if (!id || live.has(id)) return;
     const stone = tombstones.get(id);
-    if (stone && stone.kind === "project" && isRestorable(stone)) {
+    if (stone && stone.kind === kind && isRestorable(stone)) {
       live.set(id, {
-        kind: kindOrder.indexOf("project"),
-        row: {
-          ...(stone.record as Row),
-          rev: stone.rev + 1,
-        },
+        kind: kindOrder.indexOf(kind),
+        row: { ...(stone.record as Row), rev: stone.rev + 1 },
       });
       tombstones.delete(id);
     }
+  };
+  // Tasks and items first revive their event, then everything its projects.
+  for (const entry of [...live.values()])
+    revive(entry.row.eventId as string | undefined, "event");
+  for (const entry of [...live.values()]) {
+    revive(entry.row.projectId as string | undefined, "project");
+    // An event needs one of its projects; revive them only if none is left.
+    const ids = entry.row.projectIds as string[] | undefined;
+    if (ids && !ids.some((id) => live.has(id)))
+      for (const id of ids) revive(id, "project");
   }
 
   const rows = (kind: number) =>
@@ -183,6 +188,46 @@ export function mergeData(
       return false;
     });
 
+  // Events keep their live projects; one without any goes to the trash.
+  const events = new Map<string, Row>();
+  for (const row of rows(kindOrder.indexOf("event"))) {
+    const ids = (row.projectIds as string[]).filter((id) => projectIds.has(id));
+    if (!ids.length) stone(row, "event", row.rev ?? 0);
+    else
+      events.set(
+        row.id,
+        ids.length === (row.projectIds as string[]).length
+          ? row
+          : { ...row, projectIds: ids },
+      );
+  }
+  // An element whose project left the event brings the project back into it.
+  const fitInto = (eventId: string, projectId: string) => {
+    const event = events.get(eventId)!;
+    const ids = event.projectIds as string[];
+    if (!ids.includes(projectId))
+      events.set(eventId, { ...event, projectIds: [...ids, projectId] });
+  };
+  const todos = dependants("todo").map((row) => {
+    const eventId = row.eventId as string | undefined;
+    if (eventId === undefined) return row;
+    if (!events.has(eventId)) {
+      const { eventId: _gone, ...rest } = row;
+      return rest as Row;
+    }
+    fitInto(eventId, row.projectId as string);
+    return row;
+  });
+  const eventItems = dependants("eventItem").filter((row) => {
+    const eventId = row.eventId as string;
+    if (!events.has(eventId)) {
+      stone(row, "eventItem", row.rev ?? 0);
+      return false;
+    }
+    fitInto(eventId, row.projectId as string);
+    return true;
+  });
+
   const result: AppData = {
     brainstorm: states
       .map((s) => s.brainstorm)
@@ -191,8 +236,9 @@ export function mergeData(
     projects: projects as never,
     links: dependants("link") as never,
     quickLinks: rows(kindOrder.indexOf("quicklink")) as never,
-    todos: dependants("todo") as never,
-    events: dependants("event") as never,
+    todos: todos as never,
+    events: [...events.values()] as never,
+    eventItems: eventItems as never,
     tombstones: dropExpired([...tombstones.values()], now).sort((a, b) =>
       a.id < b.id ? -1 : 1,
     ),
@@ -212,6 +258,7 @@ export function sameData(a: AppData, b: AppData): boolean {
     quickLinks: [...d.quickLinks].sort((x, y) => (x.id < y.id ? -1 : 1)),
     todos: [...d.todos].sort((x, y) => (x.id < y.id ? -1 : 1)),
     events: [...d.events].sort((x, y) => (x.id < y.id ? -1 : 1)),
+    eventItems: [...d.eventItems].sort((x, y) => (x.id < y.id ? -1 : 1)),
     tombstones: [...d.tombstones].sort((x, y) => (x.id < y.id ? -1 : 1)),
   });
   return sameContent(norm(a), norm(b), false);

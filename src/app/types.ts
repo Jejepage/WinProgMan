@@ -1,4 +1,4 @@
-import type { DomainChange, Project } from "../domain/types";
+import type { AppData, DomainChange, Project } from "../domain/types";
 
 export type View =
   | "Dashboard"
@@ -31,6 +31,8 @@ export interface PanelShared {
   busy: boolean;
   onChange: (change: DomainChange) => Promise<boolean>;
   onProject: (id: string) => void;
+  /** Events, tasks and items for origin links, counters and the editor. */
+  elementData: Pick<AppData, "projects" | "todos" | "events" | "eventItems">;
 }
 
 export interface Detail {

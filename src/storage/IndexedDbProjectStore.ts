@@ -6,6 +6,11 @@ import {
   type ExportEnvelope,
 } from "../domain/types";
 import { restore, stamp } from "../domain/history";
+import {
+  checkEventElements,
+  checkEventProjects,
+  removeProjectFromData,
+} from "../domain/eventElements";
 import { mergeData } from "../sync/merge";
 import type { ProjectStore } from "./ProjectStore";
 import { validateData, validateImport } from "./validation";
@@ -104,14 +109,87 @@ function applyChange(data: AppData, change: DomainChange): AppData {
       todos: data.todos.map((item) => (item.id === value.id ? value : item)),
     };
   }
-  if (change.type === "project.delete") {
+  if (change.type === "project.delete")
+    return removeProjectFromData(data, change.id, new Date().toISOString());
+  if (change.type === "event.save") {
+    checkEventProjects(change.value, data.projects);
+    checkEventElements(
+      change.value,
+      data.todos.filter((todo) => todo.eventId === change.value.id),
+      data.eventItems.filter((item) => item.eventId === change.value.id),
+    );
     return {
       ...data,
-      projects: data.projects.filter((value) => value.id !== change.id),
-      links: data.links.filter((value) => value.projectId !== change.id),
-      todos: data.todos.filter((value) => value.projectId !== change.id),
-      events: data.events.filter((value) => value.projectId !== change.id),
+      events: [
+        ...data.events.filter((value) => value.id !== change.value.id),
+        change.value,
+      ],
     };
+  }
+  if (change.type === "event.saveWithElements") {
+    const event = change.value;
+    // New projects of an imported event get the next free numbers.
+    const projects = [...data.projects];
+    for (const project of change.newProjects ?? []) {
+      if (projects.some((p) => p.id === project.id)) continue;
+      const number = Math.max(
+        AUTO_PROJECT_NUMBER,
+        ...projects.map((p) => p.number),
+      );
+      projects.push({ ...project, number: number + 1 });
+    }
+    checkEventProjects(event, projects);
+    if (
+      change.todos.some((todo) => todo.eventId !== event.id) ||
+      change.items.some((item) => item.eventId !== event.id)
+    )
+      throw new Error("Elements must belong to the saved event.");
+    checkEventElements(event, change.todos, change.items);
+    const todoIds = new Set(change.todos.map((todo) => todo.id));
+    if (
+      data.todos.some(
+        (todo) =>
+          todoIds.has(todo.id) && todo.eventId && todo.eventId !== event.id,
+      )
+    )
+      throw new Error("A task belongs to another event.");
+    return {
+      ...data,
+      projects,
+      events: [...data.events.filter((value) => value.id !== event.id), event],
+      todos: [
+        ...data.todos.filter(
+          (todo) => todo.eventId !== event.id && !todoIds.has(todo.id),
+        ),
+        ...change.todos,
+      ],
+      eventItems: [
+        ...data.eventItems.filter((item) => item.eventId !== event.id),
+        ...change.items,
+      ],
+    };
+  }
+  if (change.type === "event.delete")
+    return {
+      ...data,
+      events: data.events.filter((value) => value.id !== change.id),
+      todos: data.todos.filter((value) => value.eventId !== change.id),
+      eventItems: data.eventItems.filter(
+        (value) => value.eventId !== change.id,
+      ),
+    };
+  if (change.type === "eventItem.save" || change.type === "todo.save") {
+    const value = change.value;
+    const eventId = value.eventId;
+    if (eventId !== undefined) {
+      const event = data.events.find((e) => e.id === eventId);
+      if (!event)
+        throw new Error("The event of this element no longer exists.");
+      if (!event.projectIds.includes(value.projectId))
+        throw new Error(
+          "The project of this element is not part of the event.",
+        );
+    }
   }
   if (change.type === "category.delete") {
     const now = new Date().toISOString();
@@ -127,17 +205,19 @@ function applyChange(data: AppData, change: DomainChange): AppData {
       }),
     };
   }
-  const collection = change.type.startsWith("category.")
-    ? "projectCategories"
-    : change.type.startsWith("project.")
-      ? "projects"
-      : change.type.startsWith("quicklink.")
-        ? "quickLinks"
-        : change.type.startsWith("link.")
-          ? "links"
-          : change.type.startsWith("todo.")
-            ? "todos"
-            : "events";
+  const collection = change.type.startsWith("eventItem.")
+    ? "eventItems"
+    : change.type.startsWith("category.")
+      ? "projectCategories"
+      : change.type.startsWith("project.")
+        ? "projects"
+        : change.type.startsWith("quicklink.")
+          ? "quickLinks"
+          : change.type.startsWith("link.")
+            ? "links"
+            : change.type.startsWith("todo.")
+              ? "todos"
+              : "events";
   if ("id" in change) {
     return {
       ...data,
@@ -267,7 +347,7 @@ export class IndexedDbProjectStore implements ProjectStore {
   async exportData(): Promise<ExportEnvelope> {
     return {
       ...(await this.load()),
-      schemaVersion: 6,
+      schemaVersion: 7,
       exportedAt: new Date().toISOString(),
     };
   }
