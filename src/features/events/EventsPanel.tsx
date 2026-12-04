@@ -1,5 +1,6 @@
 import { createPortal } from "react-dom";
 import { Plus } from "lucide-react";
+import { PasteEventButton } from "../eventImport/PasteEventButton";
 import { openItem, openNewItem } from "../../ui/itemNavigation";
 import { useId, useRef, useState, type FormEvent } from "react";
 import { useEditorShortcuts } from "../../ui/useEditorShortcuts";
@@ -65,6 +66,10 @@ export interface EventDraftInput {
   /** Further projects the event concerns besides the first one. */
   extraProjectIds?: string[];
   source?: EventSource;
+  /** Imported infos, tasks and decisions (event JSON). */
+  elements?: DraftElement[];
+  /** Projects to create together with the event (event JSON). */
+  newProjects?: Project[];
 }
 
 interface Props {
@@ -133,9 +138,14 @@ export function EventsPanel({
   const [rows, setRows] = useState<DraftElement[]>(() =>
     elementData && initialEvent && !notesOnly
       ? draftElements(elementData, initialEvent.id)
-      : [],
+      : !notesOnly && initialDraft?.elements
+        ? initialDraft.elements
+        : [],
   );
-  const initialRows = useRef(elementsKey(rows));
+  // Imported elements count as a change, so Cancel asks before dropping them.
+  const initialRows = useRef(
+    elementsKey(initialEvent || !initialDraft?.elements ? rows : []),
+  );
   const [removal, setRemoval] = useState<{
     change: Pick<Draft, "projectId" | "extraProjectIds">;
     removed: string[];
@@ -325,10 +335,19 @@ export function EventsPanel({
           value.updatedAt,
         )
       : null;
+    // Projects of an imported event are created only if still used.
+    const newProjects = (initialDraft?.newProjects ?? []).filter((project) =>
+      value.projectIds.includes(project.id),
+    );
     if (
       await onChange(
-        elements
-          ? { type: "event.saveWithElements", value, ...elements }
+        elements || newProjects.length
+          ? {
+              type: "event.saveWithElements",
+              value,
+              ...(elements ?? { todos: [], items: [] }),
+              ...(newProjects.length ? { newProjects } : {}),
+            }
           : { type: "event.save", value },
       )
     ) {
@@ -476,16 +495,19 @@ export function EventsPanel({
   const future = visible.filter((event) => event.date >= today);
 
   const addButton = (
-    <button
-      className="button add-button"
-      disabled={busy || projects.length === 0}
-      aria-label={notesOnly ? "Add note" : "Add event"}
-      title={notesOnly ? "Add note (N)" : "Add event (N)"}
-      onClick={() => openNewItem(itemKind, projectId)}
-    >
-      <Plus size={16} aria-hidden="true" />
-      <span className="button-label">{notesOnly ? "Note" : "Event"}</span>
-    </button>
+    <div className="heading-actions">
+      {!notesOnly && <PasteEventButton disabled={busy} />}
+      <button
+        className="button add-button"
+        disabled={busy || projects.length === 0}
+        aria-label={notesOnly ? "Add note" : "Add event"}
+        title={notesOnly ? "Add note (N)" : "Add event (N)"}
+        onClick={() => openNewItem(itemKind, projectId)}
+      >
+        <Plus size={16} aria-hidden="true" />
+        <span className="button-label">{notesOnly ? "Note" : "Event"}</span>
+      </button>
+    </div>
   );
   return (
     <section

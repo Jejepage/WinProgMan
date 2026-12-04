@@ -10,6 +10,7 @@ import type { AppData, EventItem, Project } from "../../domain/types";
 import { EventRef, categoryIcon } from "../../ui/EventRef";
 import { openItem, openNewItem } from "../../ui/itemNavigation";
 import { eventCategoryLabels } from "../../ui/labels";
+import { PasteEventButton } from "../eventImport/PasteEventButton";
 
 type Data = Pick<AppData, "events" | "eventItems" | "todos" | "projects">;
 
@@ -183,16 +184,19 @@ export function ProjectTimeline({
     <section className="panel project-timeline" aria-label="Timeline">
       <div className="section-heading">
         <h2>Timeline</h2>
-        <button
-          className="button add-button"
-          disabled={busy}
-          aria-label="Add event"
-          title="Add event"
-          onClick={() => openNewItem("event", project.id)}
-        >
-          <Plus size={16} aria-hidden="true" />
-          <span className="button-label">Event</span>
-        </button>
+        <div className="heading-actions">
+          <PasteEventButton disabled={busy} />
+          <button
+            className="button add-button"
+            disabled={busy}
+            aria-label="Add event"
+            title="Add event"
+            onClick={() => openNewItem("event", project.id)}
+          >
+            <Plus size={16} aria-hidden="true" />
+            <span className="button-label">Event</span>
+          </button>
+        </div>
       </div>
       <div className="actions timeline-filters">
         <label className="show-completed-toggle">

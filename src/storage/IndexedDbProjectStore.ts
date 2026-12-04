@@ -128,7 +128,17 @@ function applyChange(data: AppData, change: DomainChange): AppData {
   }
   if (change.type === "event.saveWithElements") {
     const event = change.value;
-    checkEventProjects(event, data.projects);
+    // New projects of an imported event get the next free numbers.
+    const projects = [...data.projects];
+    for (const project of change.newProjects ?? []) {
+      if (projects.some((p) => p.id === project.id)) continue;
+      const number = Math.max(
+        AUTO_PROJECT_NUMBER,
+        ...projects.map((p) => p.number),
+      );
+      projects.push({ ...project, number: number + 1 });
+    }
+    checkEventProjects(event, projects);
     if (
       change.todos.some((todo) => todo.eventId !== event.id) ||
       change.items.some((item) => item.eventId !== event.id)
@@ -145,6 +155,7 @@ function applyChange(data: AppData, change: DomainChange): AppData {
       throw new Error("A task belongs to another event.");
     return {
       ...data,
+      projects,
       events: [...data.events.filter((value) => value.id !== event.id), event],
       todos: [
         ...data.todos.filter(

@@ -203,7 +203,7 @@ test("Termin vorbelegen, Abbruch, Hinweise und Schutz vor Fehl-Drops", async ({
     { name: "notes.txt", bytes: new TextEncoder().encode("just text") },
   ]);
   await expect(page.getByRole("alert")).toContainText(
-    "Only Outlook mails and calendar items can be dropped here.",
+    "Only Outlook mails, calendar items and event JSON files can be dropped here.",
   );
   await expect(page.locator(".outlook-drop-zone")).toBeVisible();
 

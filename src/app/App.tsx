@@ -42,6 +42,15 @@ import {
 import { projectReport } from "../domain/report";
 import { confirmAction, saveBackup, saveTextFile } from "../platform/desktop";
 import { ImportPreview } from "./ImportPreview";
+import {
+  EventImportDialog,
+  clipboardEventJson,
+} from "../features/eventImport/EventImportDialog";
+import {
+  onEventImportRequest,
+  requestEventImport,
+} from "../features/eventImport/importRequest";
+import { looksLikeEventJson } from "../domain/eventImport";
 import { NewMenu } from "./NewMenu";
 import { ShortcutsDialog } from "./ShortcutsDialog";
 import { Sidebar } from "./Sidebar";
@@ -110,6 +119,8 @@ export function App() {
   } = useAppStore(store);
   const [today, setToday] = useState(localToday);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  /** Text of the event JSON import dialog; null while it is closed. */
+  const [eventImport, setEventImport] = useState<string | null>(null);
   const [selectedStatuses, setSelectedStatuses] = useState<Set<ProjectStatus>>(
     () => new Set(projectStatuses),
   );
@@ -255,7 +266,7 @@ export function App() {
   shortcutState.current = {
     navigate,
     newForView,
-    blocked: paletteOpen || shortcutsOpen || loading,
+    blocked: paletteOpen || shortcutsOpen || eventImport !== null || loading,
   };
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -304,6 +315,27 @@ export function App() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
+  // Event JSON from Copilot: drop zone, button or Ctrl+V outside fields.
+  useEffect(() => onEventImportRequest((text) => setEventImport(text)), []);
+  useEffect(() => {
+    const onPaste = (event: ClipboardEvent) => {
+      const target = event.target instanceof Element ? event.target : null;
+      if (
+        event.defaultPrevented ||
+        target?.closest(
+          'input, textarea, select, [contenteditable="true"], .rich-note-editor',
+        ) ||
+        document.querySelector(".palette-backdrop")
+      )
+        return;
+      const text = event.clipboardData?.getData("text/plain") ?? "";
+      if (!looksLikeEventJson(text)) return;
+      event.preventDefault();
+      requestEventImport(text);
+    };
+    document.addEventListener("paste", onPaste);
+    return () => document.removeEventListener("paste", onPaste);
+  }, []);
   async function openResult(result: SearchResult) {
     try {
       await brainstormPanel.current?.flush();
@@ -351,6 +383,11 @@ export function App() {
       id: "shortcuts",
       label: "Show keyboard shortcuts",
       run: () => setShortcutsOpen(true),
+    },
+    {
+      id: "import-event",
+      label: "Paste event JSON",
+      run: () => void clipboardEventJson().then(requestEventImport),
     },
   ];
   const change = async (value: DomainChange) => {
@@ -672,6 +709,15 @@ export function App() {
         )}
         {shortcutsOpen && (
           <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />
+        )}
+        {eventImport !== null && !loading && (
+          <EventImportDialog
+            key={eventImport}
+            initialText={eventImport}
+            projects={data.projects}
+            events={data.events}
+            onClose={() => setEventImport(null)}
+          />
         )}
         <div hidden={Boolean(detail) || settingsOpen}>
           {loading ? (

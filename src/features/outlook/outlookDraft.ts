@@ -4,10 +4,11 @@ import {
   type OutlookPerson,
 } from "../../domain/outlookImport";
 import { formatDate } from "../../domain/queries";
-import type { Category, EventSource } from "../../domain/types";
+import type { DraftElement } from "../../domain/eventElements";
+import type { Category, EventSource, Project } from "../../domain/types";
 import { legacyNoteToMarkdown } from "../events/markdown";
 
-/** Prefilled values for the new-event editor, created from a dropped item. */
+/** Prefilled values for the new-event editor (Outlook drop, event JSON). */
 export interface EventPrefill {
   projectIds: string[];
   source: EventSource;
@@ -18,6 +19,10 @@ export interface EventPrefill {
   note: string;
   /** Hints shown above the editor; not saved. */
   notices: string[];
+  /** Imported infos, tasks and decisions (event JSON). */
+  elements?: DraftElement[];
+  /** Projects saved together with the event (event JSON). */
+  newProjects?: Project[];
 }
 
 /** Longer bodies are cut so the editor stays responsive. */

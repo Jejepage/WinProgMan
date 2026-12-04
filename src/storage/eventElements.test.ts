@@ -2,6 +2,7 @@ import "fake-indexeddb/auto";
 import { describe, expect, it } from "vitest";
 import { demoData } from "../domain/demo";
 import {
+  AUTO_PROJECT_NUMBER,
   metadata,
   type AppData,
   type EventItem,
@@ -306,6 +307,68 @@ describe("Events mit Elementen im Speicher", () => {
     expect(
       (await s.load()).events.find((e) => e.id === f.event.id)?.projectIds,
     ).toEqual([f.b.id]);
+  });
+
+  it("legt neue Projekte eines importierten Events atomar mit an", async () => {
+    const f = fixture();
+    const s = await loaded(f.data);
+    const project = (name: string) => ({
+      ...metadata(),
+      number: AUTO_PROJECT_NUMBER,
+      name,
+      description: "",
+      status: "Aktiv" as const,
+    });
+    const neu = project("Neues Projekt");
+    const unused = project("Nicht verwendet");
+    const event: ProjectEvent = {
+      ...metadata(),
+      projectIds: [f.a.id, neu.id],
+      source: "json",
+      category: "Meeting",
+      title: "Import",
+      date: "2026-12-04",
+    };
+    const item: EventItem = {
+      ...metadata(),
+      eventId: event.id,
+      projectId: neu.id,
+      kind: "decision",
+      text: "Beschlossen",
+      order: 0,
+    };
+    // An unknown project without newProjects is rejected and nothing changes.
+    const before = await s.load();
+    await expect(
+      s.apply({
+        type: "event.saveWithElements",
+        value: event,
+        todos: [],
+        items: [item],
+      }),
+    ).rejects.toThrow();
+    expect(await s.load()).toEqual(before);
+
+    await s.apply({
+      type: "event.saveWithElements",
+      value: event,
+      todos: [],
+      items: [item],
+      newProjects: [neu, unused],
+    });
+    const now = await s.load();
+    const created = now.projects.find((p) => p.id === neu.id);
+    expect(created?.number).toBe(
+      Math.max(...before.projects.map((p) => p.number)) + 1,
+    );
+    expect(created?.rev).toBeGreaterThan(0);
+    expect(now.eventItems.find((i) => i.id === item.id)?.projectId).toBe(
+      neu.id,
+    );
+    // Project numbers stay unique.
+    expect(new Set(now.projects.map((p) => p.number)).size).toBe(
+      now.projects.length,
+    );
   });
 
   it("exportiert Format 7", async () => {

@@ -174,6 +174,8 @@ export type DomainChange =
       value: ProjectEvent;
       todos: Todo[];
       items: EventItem[];
+      /** Projects created together with the event (JSON import). */
+      newProjects?: Project[];
     }
   | { type: "eventItem.save"; value: EventItem }
   | {

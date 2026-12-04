@@ -3061,3 +3061,11 @@ select.quick-owner:focus-visible {
   font-size: 12px;
   font-weight: 600;
 }
+
+/* Buttons side by side in a section heading (paste event JSON + add). */
+.heading-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
