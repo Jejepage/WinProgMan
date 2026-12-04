@@ -50,9 +50,16 @@ export function DetailPage({
       : detail.creating
         ? !data.projects.length
         : !item;
-  const itemProject = data.projects.find(
-    (p) => p.id === (item?.projectId || initialProjectId),
-  );
+  const contextIds = item
+    ? "projectIds" in item
+      ? item.projectIds
+      : [item.projectId]
+    : initialProjectId
+      ? [initialProjectId]
+      : [];
+  const contextNames = contextIds
+    .map((id) => data.projects.find((p) => p.id === id)?.name)
+    .filter(Boolean);
   return (
     <section className="detail-page" hidden={hidden}>
       <button className="text-button breadcrumb" onClick={onClose}>
@@ -63,8 +70,8 @@ export function DetailPage({
           <h1>
             {`${detail.creating ? "New" : "Edit"} ${detail.kind === "project" ? "project" : detail.kind === "task" ? "task" : isNote ? "note" : "event"}`}
           </h1>
-          {itemProject && detail.kind !== "project" && (
-            <p className="detail-context">{itemProject.name}</p>
+          {contextNames.length > 0 && detail.kind !== "project" && (
+            <p className="detail-context">{contextNames.join(" · ")}</p>
           )}
         </div>
       </div>

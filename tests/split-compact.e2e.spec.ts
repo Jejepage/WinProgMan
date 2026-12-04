@@ -89,7 +89,8 @@ test("backup actions appear exclusively in Settings in every design and export c
 
 async function load(page: Page, appearanceFixture = false) {
   const backup: ExportEnvelope = {
-    schemaVersion: 6,
+    schemaVersion: 7,
+    eventItems: [],
     quickLinks: [],
     tombstones: [],
     exportedAt: timestamp,
@@ -137,7 +138,7 @@ async function load(page: Page, appearanceFixture = false) {
       {
         ...base,
         id: "past-event",
-        projectId: "p1",
+        projectIds: ["p1"],
         title: "Past review meeting",
         category: "Meeting",
         date: "2000-01-01",
@@ -145,7 +146,7 @@ async function load(page: Page, appearanceFixture = false) {
       {
         ...base,
         id: "event",
-        projectId: "p1",
+        projectIds: ["p1"],
         title: "Upcoming planning meeting",
         category: "Meeting",
         date: "2099-10-17",
@@ -153,7 +154,7 @@ async function load(page: Page, appearanceFixture = false) {
       {
         ...base,
         id: "note",
-        projectId: "p1",
+        projectIds: ["p1"],
         title: "Design notes",
         category: "Notiz",
         date: "2026-10-17",
@@ -163,7 +164,7 @@ async function load(page: Page, appearanceFixture = false) {
       ...[1, 2, 3].map((index) => ({
         ...base,
         id: `future-${index}`,
-        projectId: "p1",
+        projectIds: ["p1"],
         title: `Further upcoming meeting ${index}`,
         category: "Meeting" as const,
         date: `2099-11-0${index}`,
@@ -171,7 +172,7 @@ async function load(page: Page, appearanceFixture = false) {
       ...[1, 2, 3].map((index) => ({
         ...base,
         id: `old-note-${index}`,
-        projectId: "p1",
+        projectIds: ["p1"],
         title: `Historical note ${index}`,
         category: "Notiz" as const,
         date: `2000-01-0${index}`,
@@ -207,7 +208,7 @@ async function load(page: Page, appearanceFixture = false) {
       backup.events.push({
         ...base,
         id: `type-${index}`,
-        projectId: "p1",
+        projectIds: ["p1"],
         title: `Typed event ${category}`,
         category,
         date: "2099-10-18",

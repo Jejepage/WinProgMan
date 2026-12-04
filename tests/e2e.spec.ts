@@ -240,7 +240,7 @@ test("vollständiger CRUD-Ablauf, Timeline, Sicherung und atomarer Import", asyn
     buffer: Buffer.from(JSON.stringify({ ...backup, schemaVersion: 999 })),
   });
   await expect(page.getByRole("alert")).toContainText(
-    "Only backup formats 1, 2, 3, 4, 5 and 6 are supported.",
+    "Only backup formats 1 to 7 are supported.",
   );
   await expect(
     page.getByRole("heading", { name: "Geprüftes Projekt", exact: true }),
@@ -473,7 +473,7 @@ test("Projektstatus und Kategorien bleiben erhalten; Überblick zeigt alle offen
   const backup = JSON.parse(
     await readFile((await (await downloadEvent).path())!, "utf8"),
   );
-  expect(backup.schemaVersion).toBe(6);
+  expect(backup.schemaVersion).toBe(7);
   expect(backup.projectCategories[0].name).toBe("Persönlich");
   expect(backup.projects[0].status).toBe("Pausiert");
   expect(backup.projects[0].categoryId).toBe(backup.projectCategories[0].id);
@@ -649,7 +649,7 @@ test("Markdown-Notizen, formatierte Zwischenablage und alte Klartext-Sicherungen
   const backup = JSON.parse(
     await readFile((await (await downloaded).path())!, "utf8"),
   );
-  expect(backup.schemaVersion).toBe(6);
+  expect(backup.schemaVersion).toBe(7);
   expect(backup.events[0].note).toBe(markdown);
   expect(backup.events[0].noteFormat).toBe("markdown");
   const legacyNote = "**Klartext bleibt Klartext**\n<script>kein HTML</script>";
@@ -660,6 +660,10 @@ test("Markdown-Notizen, formatierte Zwischenablage und alte Klartext-Sicherungen
     note: legacyNote,
   };
   delete legacyEvent.noteFormat;
+  // Format 2 knows a single projectId per event.
+  legacyEvent.projectId = legacyEvent.projectIds[0];
+  delete legacyEvent.projectIds;
+  delete legacyEvent.source;
   const legacy = {
     ...structuredClone(backup),
     schemaVersion: 2,
@@ -668,6 +672,7 @@ test("Markdown-Notizen, formatierte Zwischenablage und alte Klartext-Sicherungen
   delete legacy.brainstorm;
   delete legacy.tombstones;
   delete legacy.quickLinks;
+  delete legacy.eventItems;
   for (const list of [
     legacy.projects,
     legacy.links,
@@ -916,7 +921,7 @@ test("Add task and Add event use detail pages, preserve filters and only save co
   for (const item of [...backup.todos, ...backup.events]) {
     expect(item.title).not.toMatch(/^Verworfen/);
     if (item.title.startsWith("Projekt-"))
-      expect(item.projectId).toBe(owner.id);
+      expect(item.projectId ?? item.projectIds?.[0]).toBe(owner.id);
   }
   await page.reload();
   await nav.getByRole("button", { name: "Tasks", exact: true }).click();

@@ -11,7 +11,8 @@ const code = "const value = `literal`;\n\tconsole.log(value);";
 
 function fixture(): ExportEnvelope {
   return {
-    schemaVersion: 6,
+    schemaVersion: 7,
+    eventItems: [],
     quickLinks: [],
     tombstones: [],
     brainstorm: { text: "", revision: 0, updatedAt: timestamp },
@@ -33,7 +34,7 @@ function fixture(): ExportEnvelope {
       {
         ...base,
         id: "legacy",
-        projectId: "p1",
+        projectIds: ["p1"],
         title: "Legacy",
         category: "Notiz",
         date: "2026-10-16",
@@ -42,7 +43,7 @@ function fixture(): ExportEnvelope {
       {
         ...base,
         id: "markdown",
-        projectId: "p1",
+        projectIds: ["p1"],
         title: "Markdown",
         category: "Notiz",
         date: "2026-10-16",
@@ -52,7 +53,7 @@ function fixture(): ExportEnvelope {
       {
         ...base,
         id: "html",
-        projectId: "p1",
+        projectIds: ["p1"],
         title: "Raw HTML",
         category: "Notiz",
         date: "2026-10-16",
@@ -62,7 +63,7 @@ function fixture(): ExportEnvelope {
       {
         ...base,
         id: "image",
-        projectId: "p1",
+        projectIds: ["p1"],
         title: "Image",
         category: "Notiz",
         date: "2026-10-16",
@@ -72,7 +73,7 @@ function fixture(): ExportEnvelope {
       {
         ...base,
         id: "table",
-        projectId: "p1",
+        projectIds: ["p1"],
         title: "Table and code",
         category: "Meeting",
         date: "2026-10-16",
@@ -354,7 +355,7 @@ test("unchanged legacy and Markdown sources keep exact bytes and cancel discards
   const backup = await exportBackup(page);
   expect(backup.events.find((event) => event.id === "legacy")).toMatchObject({
     note: legacy,
-    projectId: "p1",
+    projectIds: ["p1"],
     createdAt: timestamp,
   });
   expect(
@@ -416,7 +417,7 @@ test("event tables support row and column actions while code survives save, relo
   expect(saved.note).toContain(code);
   expect(saved).toMatchObject({
     category: "Meeting",
-    projectId: "p1",
+    projectIds: ["p1"],
     noteFormat: "markdown",
   });
   await importBackup(page, backup);

@@ -202,9 +202,7 @@ test("Projektnummern sind editierbar, eindeutig und unabhängig von Filtern daue
   await expect(
     page.locator(".project-topic-group").filter({ hasText: "Alpha project" }),
   ).toContainText("P-002");
-  await page
-    .getByRole("button", { name: "New project", exact: true })
-    .click();
+  await page.getByRole("button", { name: "New project", exact: true }).click();
   await page.getByLabel("Project name", { exact: true }).fill("Next number");
   await page
     .getByRole("button", { name: "Create project", exact: true })
@@ -249,7 +247,7 @@ test("Brainstorm speichert beim sofortigen Seitenwechsel und ersetzt Sicherungen
   const backup = JSON.parse(
     await readFile((await (await downloaded).path())!, "utf8"),
   );
-  expect(backup.schemaVersion).toBe(6);
+  expect(backup.schemaVersion).toBe(7);
   expect(backup.brainstorm.text).toBe("# Daily ideas\n\n- Keep this thought\n");
   await navigate(page, "Brainstorm");
   await source.fill("Pending text that import must replace");

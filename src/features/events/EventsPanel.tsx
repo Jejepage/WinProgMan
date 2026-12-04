@@ -8,6 +8,7 @@ import {
   metadata,
   type Category,
   type DomainChange,
+  type EventSource,
   type Project,
   type ProjectEvent,
 } from "../../domain/types";
@@ -23,6 +24,8 @@ import { MarkdownNote } from "./MarkdownNote";
 import { legacyNoteToMarkdown } from "./markdown";
 import { SearchField } from "../../ui/components";
 import { matchesSearch } from "../../domain/queries";
+import { eventProjects } from "../../domain/eventElements";
+import { ProjectMultiSelect } from "../../ui/ProjectMultiSelect";
 
 import { eventCategoryLabels as categoryLabels } from "../../ui/labels";
 
@@ -49,6 +52,9 @@ export interface EventDraftInput {
   date: string;
   time: string;
   note: string;
+  /** Further projects the event concerns besides the first one. */
+  extraProjectIds?: string[];
+  source?: EventSource;
 }
 
 interface Props {
@@ -76,7 +82,9 @@ interface Props {
 }
 
 interface Draft {
+  /** First project; further ones in extraProjectIds. */
   projectId: string;
+  extraProjectIds: string[];
   category: Category;
   title: string;
   date: string;
@@ -126,11 +134,14 @@ export function EventsPanel({
           original: initialEvent,
           draft: {
             projectId:
-              initialEvent?.projectId ||
+              initialEvent?.projectIds[0] ||
               initialProjectId ||
               projectId ||
               projects[0]?.id ||
               "",
+            extraProjectIds: initialEvent
+              ? initialEvent.projectIds.slice(1)
+              : (initialDraft?.extraProjectIds ?? []),
             category: notesOnly
               ? "Notiz"
               : initialEvent?.category || initialDraft?.category || "Meeting",
@@ -162,8 +173,12 @@ export function EventsPanel({
       }
       return (
         note !== start.note ||
+        editor.draft.extraProjectIds.join() !== start.extraProjectIds.join() ||
         (Object.keys(start) as (keyof Draft)[]).some(
-          (key) => key !== "note" && editor.draft[key] !== start[key],
+          (key) =>
+            key !== "note" &&
+            key !== "extraProjectIds" &&
+            editor.draft[key] !== start[key],
         )
       );
     },
@@ -172,14 +187,13 @@ export function EventsPanel({
   const filtered = sortEvents(
     events.filter(
       (event) =>
-        (!projectId || event.projectId === projectId) &&
+        (!projectId || event.projectIds.includes(projectId)) &&
         (!category || event.category === category) &&
         (notesOnly ? event.category === "Notiz" : event.category !== "Notiz") &&
         matchesSearch(
           search,
           event.title,
-          projects.find((project) => project.id === event.projectId)?.name ||
-            "",
+          ...eventProjects(event, projects).map((project) => project.name),
         ),
     ),
   );
@@ -221,7 +235,15 @@ export function EventsPanel({
     const value: ProjectEvent = {
       ...(original ?? metadata()),
       updatedAt: new Date().toISOString(),
-      projectId: draft.projectId,
+      projectIds: [
+        draft.projectId,
+        ...draft.extraProjectIds.filter((id) => id !== draft.projectId),
+      ],
+      ...(original
+        ? original.source
+          ? { source: original.source }
+          : {}
+        : { source: initialDraft?.source ?? "manual" }),
       category: notesOnly ? "Notiz" : draft.category,
       title:
         draft.title.trim() || (notesOnly ? "Untitled note" : "Untitled event"),
@@ -258,7 +280,9 @@ export function EventsPanel({
   }
 
   function renderEvent(event: ProjectEvent) {
-    const project = projects.find((item) => item.id === event.projectId);
+    const shown = eventProjects(event, projects).filter(
+      (item) => item.id !== projectId,
+    );
     const isExpanded = expanded.has(event.id);
     const noteId = `${prefix}-note-${event.id}`;
     return (
@@ -323,13 +347,18 @@ export function EventsPanel({
               {categoryLabels[event.category]}
             </span>
           )}
-          {!projectId && project && (
-            <button
-              className="project-link"
-              onClick={() => onProject(project.id)}
-            >
-              {project.name}
-            </button>
+          {shown.length > 0 && (
+            <span className="event-projects">
+              {shown.map((project) => (
+                <button
+                  key={project.id}
+                  className="project-link"
+                  onClick={() => onProject(project.id)}
+                >
+                  {project.name}
+                </button>
+              ))}
+            </span>
           )}
         </div>
         {event.note && (
@@ -492,7 +521,14 @@ export function EventsPanel({
                   aria-label="Project"
                   value={editor.draft.projectId}
                   disabled={busy}
-                  onChange={(event) => patch({ projectId: event.target.value })}
+                  onChange={(event) =>
+                    patch({
+                      projectId: event.target.value,
+                      extraProjectIds: editor.draft.extraProjectIds.filter(
+                        (id) => id !== event.target.value,
+                      ),
+                    })
+                  }
                 >
                   {projects.map((project) => (
                     <option key={project.id} value={project.id}>
@@ -501,6 +537,19 @@ export function EventsPanel({
                   ))}
                 </select>
               </label>
+            )}
+            {projects.length > 1 && (
+              <div className="field">
+                <span>Also concerns</span>
+                <ProjectMultiSelect
+                  label="Also concerns"
+                  value={editor.draft.extraProjectIds}
+                  exclude={editor.draft.projectId}
+                  projects={projects}
+                  disabled={busy}
+                  onChange={(extraProjectIds) => patch({ extraProjectIds })}
+                />
+              </div>
             )}
             {!notesOnly && (
               <label className="field" htmlFor={`${prefix}-category`}>

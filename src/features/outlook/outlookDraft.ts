@@ -4,12 +4,13 @@ import {
   type OutlookPerson,
 } from "../../domain/outlookImport";
 import { formatDate } from "../../domain/queries";
-import type { Category } from "../../domain/types";
+import type { Category, EventSource } from "../../domain/types";
 import { legacyNoteToMarkdown } from "../events/markdown";
 
 /** Prefilled values for the new-event editor, created from a dropped item. */
 export interface EventPrefill {
-  projectId: string;
+  projectIds: string[];
+  source: EventSource;
   category: Category;
   title: string;
   date: string;
@@ -81,7 +82,8 @@ export function outlookEventPrefill(
       "Recurring appointment: no upcoming occurrence was found. The date is the start of the series – please check it.",
     );
   return {
-    projectId,
+    projectIds: [projectId],
+    source: "outlook",
     category: item.kind === "mail" ? "Mail" : "Meeting",
     title: item.subject,
     date: schedule.date,

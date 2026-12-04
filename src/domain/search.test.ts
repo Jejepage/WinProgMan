@@ -45,14 +45,14 @@ describe("searchAll", () => {
         events: [
           {
             ...data.events[0],
-            projectId: project.id,
+            projectIds: [project.id],
             id: "a",
             title: "Nebensache",
             note: "enthält Wort Budget im Text",
           },
           {
             ...data.events[0],
-            projectId: project.id,
+            projectIds: [project.id],
             id: "b",
             title: "Budget planen",
             note: "",

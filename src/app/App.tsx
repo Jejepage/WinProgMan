@@ -425,7 +425,11 @@ export function App() {
     if (!project) return;
     const count =
       data.todos.filter((todo) => todo.projectId === project.id).length +
-      data.events.filter((event) => event.projectId === project.id).length +
+      data.events.filter(
+        (event) =>
+          event.projectIds.length === 1 && event.projectIds[0] === project.id,
+      ).length +
+      data.eventItems.filter((item) => item.projectId === project.id).length +
       data.links.filter((link) => link.projectId === project.id).length;
     if (
       (await confirmAction(

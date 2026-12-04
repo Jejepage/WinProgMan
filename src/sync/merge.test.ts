@@ -14,7 +14,7 @@ async function pair() {
   const a = store();
   await a.importData({
     ...demoData(),
-    schemaVersion: 6,
+    schemaVersion: 7,
     exportedAt: new Date().toISOString(),
   });
   const b = store();
@@ -39,7 +39,7 @@ describe("Versionen und Papierkorb", () => {
     const s = store();
     await s.importData({
       ...demoData(),
-      schemaVersion: 6,
+      schemaVersion: 7,
       exportedAt: now().toISOString(),
     });
     const data = await s.load();
@@ -60,7 +60,7 @@ describe("Versionen und Papierkorb", () => {
     const s = store();
     await s.importData({
       ...demoData(),
-      schemaVersion: 6,
+      schemaVersion: 7,
       exportedAt: now().toISOString(),
     });
     const before = await s.load();
@@ -87,7 +87,7 @@ describe("Versionen und Papierkorb", () => {
     const s = store();
     await s.importData({
       ...demoData(),
-      schemaVersion: 6,
+      schemaVersion: 7,
       exportedAt: now().toISOString(),
     });
     const todo = (await s.load()).todos[0];
@@ -104,7 +104,7 @@ describe("Versionen und Papierkorb", () => {
     const s = store();
     await s.importData({
       ...demoData(),
-      schemaVersion: 6,
+      schemaVersion: 7,
       exportedAt: now().toISOString(),
     });
     const todo = (await s.load()).todos[0];
@@ -115,7 +115,7 @@ describe("Versionen und Papierkorb", () => {
     ).toISOString();
     await s.importData({
       ...old,
-      schemaVersion: 6,
+      schemaVersion: 7,
       exportedAt: now().toISOString(),
     });
     await s.apply({ type: "todo.save", value: (await s.load()).todos[0] });
@@ -306,7 +306,7 @@ describe("Dashboard-Links", () => {
   it("lehnt unsichere Ziele in Dashboard-Links ab und ergänzt Sicherungen ohne Links", () => {
     const data = {
       ...demoData(),
-      schemaVersion: 6,
+      schemaVersion: 7,
       exportedAt: now().toISOString(),
     };
     expect(() =>

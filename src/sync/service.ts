@@ -178,7 +178,7 @@ export async function adoptFolder(
   await options.backup?.(await store.load());
   await store.importData({
     ...newest.data,
-    schemaVersion: 6,
+    schemaVersion: 7,
     exportedAt: new Date().toISOString(),
   });
   return true;

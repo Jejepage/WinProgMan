@@ -85,7 +85,9 @@ export const activeProjects = (data: AppData, today = localToday()) =>
   data.projects.filter(
     (p) =>
       data.todos.some((t) => t.projectId === p.id && !t.completed) ||
-      data.events.some((e) => e.projectId === p.id && upcoming(e, today)),
+      data.events.some(
+        (e) => e.projectIds.includes(p.id) && upcoming(e, today),
+      ),
   );
 const pad2 = (value: number) => String(value).padStart(2, "0");
 /** Date as dd.mm.yy (German order). */

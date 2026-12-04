@@ -1,6 +1,8 @@
 import {
   categories,
   emptyBrainstorm,
+  eventItemKinds,
+  eventSources,
   projectStatuses,
   tombstoneKinds,
   type AppData,
@@ -51,23 +53,25 @@ function date(value: unknown, path: string) {
   )
     fail(path, "Gültiges Datum YYYY-MM-DD erwartet.");
 }
+/** Person name (owner, decided by): non-empty, without surrounding spaces. */
+function person(value: unknown, path: string) {
+  string(value, path, true);
+  if (value !== value.trim())
+    fail(path, "Name ohne führende oder folgende Leerzeichen erwartet.");
+}
+function order(value: unknown, path: string) {
+  if (typeof value !== "number" || !Number.isFinite(value))
+    fail(path, "Zahl erwartet.");
+}
 export function validateImport(value: unknown): ExportEnvelope {
   const root = record(value, "Sicherung");
   const legacy = root.schemaVersion === 1;
-  const current = root.schemaVersion === 5 || root.schemaVersion === 6;
-  const synced = root.schemaVersion === 6;
-  if (
-    root.schemaVersion !== 1 &&
-    root.schemaVersion !== 2 &&
-    root.schemaVersion !== 3 &&
-    root.schemaVersion !== 4 &&
-    root.schemaVersion !== 5 &&
-    root.schemaVersion !== 6
-  )
-    fail(
-      "schemaVersion",
-      "Nur Sicherungsformat 1, 2, 3, 4, 5 und 6 werden unterstützt.",
-    );
+  const version = Number(root.schemaVersion);
+  if (![1, 2, 3, 4, 5, 6, 7].includes(root.schemaVersion as number))
+    fail("schemaVersion", "Nur Sicherungsformat 1 bis 7 wird unterstützt.");
+  const current = version >= 5;
+  const synced = version >= 6;
+  const elements = version >= 7;
   fields(
     root,
     [
@@ -79,6 +83,7 @@ export function validateImport(value: unknown): ExportEnvelope {
       "events",
       ...(current ? ["brainstorm"] : []),
       ...(synced ? ["tombstones", "quickLinks"] : []),
+      ...(elements ? ["eventItems"] : []),
       ...(legacy ? [] : ["projectCategories"]),
     ],
     "Sicherung",
@@ -100,12 +105,15 @@ export function validateImport(value: unknown): ExportEnvelope {
   const categoryIds = new Set<string>();
   const categoryNames = new Set<string>();
   const projectNumbers = new Set<number>();
+  const todoEvents: { path: string; eventId: string; projectId: string }[] = [];
+  const eventProjects = new Map<string, string[]>();
   for (const collection of [
     ...(legacy ? [] : ["projectCategories" as const]),
     "projects",
     "links",
     "todos",
     "events",
+    ...(elements ? (["eventItems"] as const) : []),
     ...(synced && root.quickLinks !== undefined
       ? (["quickLinks"] as const)
       : []),
@@ -139,18 +147,30 @@ export function validateImport(value: unknown): ExportEnvelope {
                       "completed",
                       "dueDate",
                       ...(Number(root.schemaVersion) >= 4 ? ["doNext"] : []),
+                      ...(elements ? ["eventId", "owner", "order"] : []),
                     ]
-                  : [
-                      "projectId",
-                      "category",
-                      "title",
-                      "date",
-                      "time",
-                      "note",
-                      ...(Number(root.schemaVersion) >= 3
-                        ? ["noteFormat"]
-                        : []),
-                    ];
+                  : collection === "eventItems"
+                    ? [
+                        "eventId",
+                        "projectId",
+                        "kind",
+                        "text",
+                        "decidedBy",
+                        "order",
+                      ]
+                    : [
+                        ...(elements
+                          ? ["projectIds", "source"]
+                          : ["projectId"]),
+                        "category",
+                        "title",
+                        "date",
+                        "time",
+                        "note",
+                        ...(Number(root.schemaVersion) >= 3
+                          ? ["noteFormat"]
+                          : []),
+                      ];
       fields(
         entry,
         ["id", "createdAt", "updatedAt", ...(synced ? ["rev"] : []), ...extras],
@@ -222,11 +242,43 @@ export function validateImport(value: unknown): ExportEnvelope {
         projects.add(entry.id);
         string(entry.name, `${path}.name`, true);
         string(entry.description, `${path}.description`);
+      } else if (collection === "eventItems") {
+        string(entry.eventId, `${path}.eventId`, true);
+        string(entry.projectId, `${path}.projectId`, true);
+        const owners = eventProjects.get(entry.eventId);
+        if (!owners) fail(`${path}.eventId`, "Ereignis existiert nicht.");
+        if (!owners!.includes(entry.projectId))
+          fail(`${path}.projectId`, "Projekt gehört nicht zum Ereignis.");
+        if (!eventItemKinds.includes(entry.kind as never))
+          fail(`${path}.kind`, "Unbekannte Elementart.");
+        string(entry.text, `${path}.text`, true);
+        if (entry.decidedBy !== undefined)
+          person(entry.decidedBy, `${path}.decidedBy`);
+        order(entry.order, `${path}.order`);
       } else {
-        if (collection !== "quickLinks") {
+        if (collection === "events" && elements) {
+          const list = entry.projectIds;
+          if (!Array.isArray(list) || list.length === 0)
+            fail(`${path}.projectIds`, "Mindestens ein Projekt erwartet.");
+          (list as unknown[]).forEach((id, i) => {
+            string(id, `${path}.projectIds[${i}]`, true);
+            if (!projects.has(id))
+              fail(`${path}.projectIds[${i}]`, "Projekt existiert nicht.");
+          });
+          if (new Set(list as string[]).size !== (list as string[]).length)
+            fail(`${path}.projectIds`, "Projekt doppelt aufgeführt.");
+          eventProjects.set(entry.id, list as string[]);
+          if (
+            entry.source !== undefined &&
+            !eventSources.includes(entry.source as never)
+          )
+            fail(`${path}.source`, "Unbekannte Quelle.");
+        } else if (collection !== "quickLinks") {
           string(entry.projectId, `${path}.projectId`, true);
           if (!projects.has(entry.projectId))
             fail(`${path}.projectId`, "Projekt existiert nicht.");
+          if (collection === "events")
+            eventProjects.set(entry.id, [entry.projectId]);
         }
         if (collection === "links" || collection === "quickLinks") {
           string(entry.label, `${path}.label`, true);
@@ -253,6 +305,16 @@ export function validateImport(value: unknown): ExportEnvelope {
               fail(`${path}.doNext`, "Wahrheitswert erwartet.");
             if (entry.dueDate !== undefined)
               date(entry.dueDate, `${path}.dueDate`);
+            if (entry.owner !== undefined) person(entry.owner, `${path}.owner`);
+            if (entry.order !== undefined) order(entry.order, `${path}.order`);
+            if (entry.eventId !== undefined) {
+              string(entry.eventId, `${path}.eventId`, true);
+              todoEvents.push({
+                path,
+                eventId: entry.eventId,
+                projectId: entry.projectId as string,
+              });
+            }
           } else {
             if (
               !categories.includes(
@@ -278,8 +340,15 @@ export function validateImport(value: unknown): ExportEnvelope {
       }
     });
   }
+  // Tasks come before events in the list, so their event is checked here.
+  for (const link of todoEvents) {
+    const owners = eventProjects.get(link.eventId);
+    if (!owners) fail(`${link.path}.eventId`, "Ereignis existiert nicht.");
+    if (!owners!.includes(link.projectId))
+      fail(`${link.path}.projectId`, "Projekt gehört nicht zum Ereignis.");
+  }
   const result = structuredClone(root);
-  result.schemaVersion = 6;
+  result.schemaVersion = 7;
   if (synced) {
     const list = root.tombstones;
     if (!Array.isArray(list)) fail("tombstones", "Liste erwartet.");
@@ -328,6 +397,22 @@ export function validateImport(value: unknown): ExportEnvelope {
       (project) => ({ ...project, status: "Aktiv" }),
     );
   }
+  if (!elements) {
+    result.events = (result.events as Record<string, unknown>[]).map(
+      ({ projectId, ...event }) => ({ ...event, projectIds: [projectId] }),
+    );
+    result.eventItems = [];
+    // Deleted events keep their record for restoring; bring those along too.
+    result.tombstones = (result.tombstones as Record<string, unknown>[]).map(
+      (item) => {
+        const stored = item.record as Record<string, unknown>;
+        if (item.kind !== "event" || typeof stored.projectId !== "string")
+          return item;
+        const { projectId, ...rest } = stored;
+        return { ...item, record: { ...rest, projectIds: [projectId] } };
+      },
+    );
+  }
   result.quickLinks = result.quickLinks ?? [];
   return result as unknown as ExportEnvelope;
 }
@@ -347,9 +432,11 @@ export function validateData(data: unknown): AppData {
           (project: unknown) =>
             !!project && typeof project === "object" && "number" in project,
         ))
-        ? source.tombstones !== undefined
-          ? 6
-          : 5
+        ? source.eventItems !== undefined
+          ? 7
+          : source.tombstones !== undefined
+            ? 6
+            : 5
         : source.projectCategories === undefined
           ? 1
           : 4,

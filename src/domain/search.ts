@@ -102,7 +102,7 @@ export function searchAll(
       event.category === "Notiz" ? "note" : "event",
       event.id,
       event.title,
-      names.get(event.projectId) ?? "",
+      event.projectIds.map((id) => names.get(id) ?? "").join(", "),
       event.note ?? "",
       "",
       event.date,

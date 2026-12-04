@@ -56,15 +56,40 @@ export interface Todo extends Base {
   completed: boolean;
   doNext?: boolean;
   dueDate?: string;
+  /** Event the task was recorded in; absent for old and directly added tasks. */
+  eventId?: string;
+  /** Responsible person, free text; absent means me, set means "Waiting for". */
+  owner?: string;
+  /** Position within the event's elements. */
+  order?: number;
 }
+export const eventSources = ["manual", "outlook", "json"] as const;
+export type EventSource = (typeof eventSources)[number];
 export interface ProjectEvent extends Base {
-  projectId: string;
+  /** Projects the event concerns; at least one, without duplicates. */
+  projectIds: string[];
+  /** How the event was recorded; informational, absent in old data. */
+  source?: EventSource;
   category: Category;
   title: string;
   date: string;
   time?: string;
   note?: string;
   noteFormat?: "markdown";
+}
+export const eventItemKinds = ["info", "decision"] as const;
+export type EventItemKind = (typeof eventItemKinds)[number];
+/** Info or decision recorded in an event; tasks are Todo records with eventId. */
+export interface EventItem extends Base {
+  eventId: string;
+  /** One of the event's projects. */
+  projectId: string;
+  kind: EventItemKind;
+  text: string;
+  /** Person or body that decided (decisions only). */
+  decidedBy?: string;
+  /** Position within the event's elements. */
+  order: number;
 }
 export const tombstoneKinds = [
   "category",
@@ -73,6 +98,7 @@ export const tombstoneKinds = [
   "quicklink",
   "todo",
   "event",
+  "eventItem",
   "brainstorm",
 ] as const;
 export type TombstoneKind = (typeof tombstoneKinds)[number];
@@ -94,7 +120,7 @@ export interface Tombstone {
   /** Version of the record at deletion; a later edit (higher rev) wins. */
   rev: number;
   deletedAt: string;
-  /** Project whose deletion removed this record as a dependent. */
+  /** Project or event whose deletion removed this record as a dependent. */
   group?: string;
   /** Set when this is a replaced local version, not a deletion. */
   conflict?: ConflictInfo;
@@ -109,6 +135,7 @@ export interface AppData {
   quickLinks: QuickLink[];
   todos: Todo[];
   events: ProjectEvent[];
+  eventItems: EventItem[];
 }
 export interface Brainstorm {
   text: string;
@@ -121,7 +148,7 @@ export const emptyBrainstorm = (): Brainstorm => ({
   updatedAt: "1970-01-01T00:00:00.000Z",
 });
 export interface ExportEnvelope extends AppData {
-  schemaVersion: 6;
+  schemaVersion: 7;
   exportedAt: string;
 }
 export type DomainChange =
@@ -141,8 +168,21 @@ export type DomainChange =
   | { type: "todo.save"; value: Todo }
   | { type: "todo.setDoNext"; id: string; doNext: boolean }
   | { type: "event.save"; value: ProjectEvent }
+  /** Saves an event with its complete set of tasks and items (replaces the old set). */
   | {
-      type: "project.delete" | "link.delete" | "todo.delete" | "event.delete";
+      type: "event.saveWithElements";
+      value: ProjectEvent;
+      todos: Todo[];
+      items: EventItem[];
+    }
+  | { type: "eventItem.save"; value: EventItem }
+  | {
+      type:
+        | "project.delete"
+        | "link.delete"
+        | "todo.delete"
+        | "event.delete"
+        | "eventItem.delete";
       id: string;
     };
 export const emptyData = (): AppData => ({
@@ -154,6 +194,7 @@ export const emptyData = (): AppData => ({
   quickLinks: [],
   todos: [],
   events: [],
+  eventItems: [],
 });
 export const metadata = (): Base => {
   const now = new Date().toISOString();

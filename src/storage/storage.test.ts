@@ -6,9 +6,24 @@ import {
   emptyData,
   metadata,
   type ExportEnvelope,
+  type ProjectEvent,
 } from "../domain/types";
 import { IndexedDbProjectStore } from "./IndexedDbProjectStore";
 import { validateData, validateImport } from "./validation";
+
+/** Events in the shape before format 7: one projectId, no projectIds. */
+const singleProjectEvents = (events: ProjectEvent[]) =>
+  events.map(({ projectIds, source: _source, ...event }) => ({
+    ...event,
+    projectId: projectIds[0],
+  }));
+
+/** What format 7 makes of single-project events: projectIds with one entry. */
+const migratedEvents = (events: { projectId: string }[]) =>
+  events.map(({ projectId, ...event }) => ({
+    ...event,
+    projectIds: [projectId],
+  }));
 
 const legacyData = () => {
   const {
@@ -16,10 +31,12 @@ const legacyData = () => {
     brainstorm: _brainstorm,
     tombstones: _tombstones,
     quickLinks: _quickLinks,
+    eventItems: _items,
     ...data
   } = demoData();
   return {
     ...data,
+    events: singleProjectEvents(data.events),
     todos: data.todos.map(({ doNext: _doNext, ...todo }) => todo),
     projects: data.projects.map(
       ({
@@ -37,17 +54,19 @@ const oldFields = (data: ExportEnvelope) => {
     brainstorm: _brainstorm,
     tombstones: _tombstones,
     quickLinks: _quickLinks,
+    eventItems: _items,
     ...rest
   } = data;
   return {
     ...rest,
+    events: singleProjectEvents(rest.events),
     projects: rest.projects.map(({ number: _number, ...project }) => project),
   };
 };
 
 const envelope = (): ExportEnvelope => ({
   ...demoData(),
-  schemaVersion: 6,
+  schemaVersion: 7,
   exportedAt: new Date().toISOString(),
 });
 /** Compares content only; sync version counters are checked separately. */
@@ -95,10 +114,12 @@ describe("Sicherungsvalidierung", () => {
     };
     old.events[0].note = "**kein Markdown**\n# Klartext";
     const imported = validateImport(old);
-    expect(imported.schemaVersion).toBe(6);
-    expect(imported.events).toEqual(old.events);
+    expect(imported.schemaVersion).toBe(7);
+    expect(imported.events).toEqual(migratedEvents(old.events));
     expect(imported.events[0]).not.toHaveProperty("noteFormat");
-    expect(validateData(old).events).toEqual(old.events);
+    expect(imported.events[0]).not.toHaveProperty("projectId");
+    expect(imported.eventItems).toEqual([]);
+    expect(validateData(old).events).toEqual(migratedEvents(old.events));
   });
   it("erhält Markdown und Klartext getrennt im JSON-Roundtrip", () => {
     const data = envelope();
@@ -136,7 +157,7 @@ describe("Sicherungsvalidierung", () => {
       schemaVersion: 1,
       exportedAt: new Date().toISOString(),
     });
-    expect(migrated.schemaVersion).toBe(6);
+    expect(migrated.schemaVersion).toBe(7);
     expect(migrated.projectCategories).toEqual([]);
     expect(migrated.projects).toEqual(
       legacy.projects.map((project, index) => ({
@@ -152,6 +173,8 @@ describe("Sicherungsvalidierung", () => {
       projectCategories: [],
       quickLinks: [],
       projects: migrated.projects,
+      events: migratedEvents(legacy.events),
+      eventItems: [],
     });
     expect(legacy.projects[0]).not.toHaveProperty("status");
   });
@@ -223,7 +246,7 @@ describe("Sicherungsvalidierung", () => {
       todos: data.todos.map(({ doNext: _doNext, ...todo }) => todo),
     };
     const migrated = validateImport(old);
-    expect(migrated.schemaVersion).toBe(6);
+    expect(migrated.schemaVersion).toBe(7);
     expect(migrated.todos).toEqual(old.todos);
     expect(validateData(old).todos).toEqual(old.todos);
     expect(() => validateImport({ ...data, schemaVersion: 3 })).toThrow(
@@ -236,7 +259,7 @@ describe("Sicherungsvalidierung", () => {
     [
       "unbekannte Version",
       (data: ExportEnvelope) => {
-        (data as unknown as { schemaVersion: number }).schemaVersion = 7;
+        (data as unknown as { schemaVersion: number }).schemaVersion = 8;
       },
     ],
     [
@@ -298,7 +321,7 @@ describe("Sicherungsvalidierung", () => {
     expect(
       validateImport({
         ...emptyData(),
-        schemaVersion: 6,
+        schemaVersion: 7,
         exportedAt: new Date().toISOString(),
       }).projects,
     ).toEqual([]);
@@ -423,7 +446,7 @@ describe("IndexedDB", () => {
       revision: 2,
     });
     const exported = await first.exportData();
-    expect(exported.schemaVersion).toBe(6);
+    expect(exported.schemaVersion).toBe(7);
     const restored = store();
     await restored.importData(JSON.parse(JSON.stringify(exported)));
     expect(bare(await restored.load())).toEqual(bare(await first.load()));
@@ -561,7 +584,7 @@ describe("IndexedDB", () => {
     expect(bare(reloaded)).toEqual(
       bare({ ...migrated, projectCategories: [category] }),
     );
-    expect((await adapter.exportData()).schemaVersion).toBe(6);
+    expect((await adapter.exportData()).schemaVersion).toBe(7);
   });
   it("löscht Kategorien atomar, erhält Projekte und aktualisiert deren Zeitstempel", async () => {
     const adapter = store();
@@ -591,6 +614,7 @@ describe("IndexedDB", () => {
       links: data.links,
       todos: data.todos,
       events: data.events,
+      eventItems: [],
     });
     await adapter.apply({ type: "category.delete", id: category.id });
     const loaded = await adapter.load();
@@ -657,10 +681,15 @@ describe("IndexedDB", () => {
     await adapter.apply({ type: "project.delete", id: data.projects[0].id });
     const loaded = await adapter.load();
     expect(bare(loaded.projects)).toEqual(bare([data.projects[1]]));
-    for (const collection of [loaded.links, loaded.todos, loaded.events])
+    for (const collection of [loaded.links, loaded.todos])
       expect(
         collection.every((item) => item.projectId === data.projects[1].id),
       ).toBe(true);
+    expect(
+      loaded.events.every(
+        (event) => event.projectIds.join() === data.projects[1].id,
+      ),
+    ).toBe(true);
   });
   it("ersetzt beim Import und erhält den alten Bestand bei fehlerhaften Daten", async () => {
     const adapter = store();
@@ -673,7 +702,7 @@ describe("IndexedDB", () => {
     expect(await adapter.load()).toEqual(before);
     await adapter.importData({
       ...emptyData(),
-      schemaVersion: 6,
+      schemaVersion: 7,
       exportedAt: new Date().toISOString(),
     });
     const emptied = await adapter.load();
@@ -732,6 +761,6 @@ describe("IndexedDB", () => {
     );
     const loaded = await adapter.load();
     expect(loaded.todos).toHaveLength(data.todos.length + todos.length);
-    expect((await adapter.exportData()).schemaVersion).toBe(6);
+    expect((await adapter.exportData()).schemaVersion).toBe(7);
   });
 });
